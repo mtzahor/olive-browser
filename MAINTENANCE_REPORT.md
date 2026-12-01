@@ -5,7 +5,7 @@
 - Latest release tag: `v1.13.1`.
 - Review baseline: `main` at `4d73d22` (the checkout was clean before this pass).
 - Work branch: `maintenance/2026-12`.
-- Olive remains at package version `1.13.1`; this pass does not bump the package or create a release tag.
+- The merged maintenance review was based on package version `1.13.1`. This release-prep follow-up bumps the package to `1.13.2` and adds its changelog entry; it does not create a release tag.
 
 Since `v1.13.1`, `Cargo.toml` changes the `rfd` requirement from `0.17.2` to `0.18.0`, the `url` requirement from `2.5.8` to `2.5.9`, and adds a local `zune-jpeg 0.5.15` patch. The lockfile selects the following changed packages:
 
@@ -22,7 +22,7 @@ Since `v1.13.1`, `Cargo.toml` changes the `rfd` requirement from `0.17.2` to `0.
 | `core_detect`, `multiversion_no_op` | — | 1.0.0 each | New transitive packages from `encoding_rs 0.8.44`. |
 | `zune-jpeg` | 0.5.15 registry source | 0.5.15 local path | Vendored patch for a scalar IDCT clipped-row panic. |
 
-`fuzz/Cargo.lock` mirrors the applicable `cookie`, `form_urlencoded`, `pollster`, `rfd`, `url`, and Objective-C dependency updates; its root package entry also advances from `1.13.0` to `1.13.1`.
+`fuzz/Cargo.lock` mirrors the applicable `cookie`, `form_urlencoded`, `pollster`, `rfd`, `url`, and Objective-C dependency updates. Its root package entry was `1.13.0` at the release tag, `1.13.1` after the merged maintenance updates, and is now `1.13.2` on this release-prep branch.
 
 Merged Dependabot PRs since the tag are [#38 (`url`)](https://github.com/mtzahor/olive-browser/pull/38), [#39 (`psl` and `encoding_rs`)](https://github.com/mtzahor/olive-browser/pull/39), and [#40 (`rfd`)](https://github.com/mtzahor/olive-browser/pull/40). The `cookie 0.18.3` lock update followed separately. GitHub search found no open PRs and no pending Dependabot or major-version PRs as of 2026-12-01.
 
@@ -82,7 +82,7 @@ Merged Dependabot PRs since the tag are [#38 (`url`)](https://github.com/mtzahor
 - The three `zbus` accessibility crates reported as unmaintained have no fixed upgrade in the audit database. They remain transitive through the existing GUI accessibility stack; removing that stack would change accessibility behavior without addressing a known vulnerability.
 - The cookie crate's private-cookie API remains disabled because Olive uses its own site-scoped cookie jar and does not use encrypted private jars.
 - The GTK4 backend and RFD hidden-file control remain unused because adopting them would add UI behavior outside this maintenance pass.
-- No package version bump, tag, or release was made. The patch version is only drafted below for review.
+- The merged maintenance PR did not bump the package or create a release. This follow-up sets version `1.13.2` and adds the changelog entry; no tag or release is created.
 
 ## Validation and manual follow-up
 
@@ -99,11 +99,13 @@ Passed:
 
 The all-features lint/build path was compiled, but a native UI smoke test was not run. Manual follow-up before release:
 
+Release-prep validation on this branch also passed `cargo build --offline --locked`, default and all-features Clippy with `-W deprecated`, `cargo test --offline --locked`, and locked metadata validation for `fuzz/Cargo.toml`. The all-features Clippy run used the lockfile-pinned `psl 2.1.264` crate.
+
 1. On Linux without an XDG desktop portal, verify the open-file dialog starts in the requested directory through the Zenity fallback. Also verify the dialog behavior on the XDG portal path.
 2. Review cookie and same-site behavior on representative newly added suffixes in a real browser session. The automated tests exercise all updated rules, but not every site integration.
 3. Exercise the vendored JPEG decoder with edge-height images on supported platform backends; existing test coverage does not exhaust each SIMD decoder path.
 
-## Draft patch changelog entry
+## Prepared patch changelog entry
 
 ### 1.13.2
 
@@ -112,4 +114,4 @@ The all-features lint/build path was compiled, but a native UI smoke test was no
 - Fix JPEG decoding of clipped final MCU rows.
 - Remove an obsolete attribute from the vendored JPEG decoder.
 
-No tag was created and no release was published.
+This entry is also added to `CHANGELOG.md` on the release-prep branch. No tag was created and no release was published.
