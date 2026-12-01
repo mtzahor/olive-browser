@@ -92,6 +92,9 @@ if [ "${CI:-}" != true ]; then
         exit 1
     fi
     olive_run_install_command rm -rf "$olive_backup"
+    # Keep the installed bundle as the only local app for Spotlight to find.
+    rm -rf "$olive_bundle"
     printf 'Installed %s\n' "$olive_installed_bundle"
+else
+    printf 'Built %s/%s\n' "$PWD" "$olive_bundle"
 fi
-printf 'Built %s/%s\n' "$PWD" "$olive_bundle"
