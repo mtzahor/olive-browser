@@ -613,6 +613,56 @@ mod tests {
             "gcp.databricksapps.com",
             "tenant.azure.databricksapps.com",
             "region.compute.herokuapp.com",
+            "modelence.app",
+            "cloud.modelence.app",
+            "sandbox.modelence.app",
+            "rwx.run",
+            "medusajs.site",
+            "crbts.app",
+            "app.amba.host",
+            "cdn.amba.host",
+            "fn.amba.host",
+            "go.amba.host",
+            "ninjaneer-sites.com",
+            "myoxypages.com",
+            "co.fo",
+            "com.fo",
+            "ddns.ge",
+            "wz.io",
+            "terramind.io",
+            "xwx.me",
+            "wz.org",
+            "bearly.sh",
+            "agilevibes.app",
+            "dns.army",
+            "v6.army",
+            "sail.box",
+            "reliantlabs.dev",
+            "sites.reliantlabs.dev",
+            "reliantpreview.dev",
+            "space.fast",
+            "view.fast",
+            "voati.host",
+            "dns.navy",
+            "v6.navy",
+            "mymagic.page",
+            "omgs.page",
+            "v6.rocks",
+            "sm.run",
+            "apps.devs.ai",
+            "foo.2na.am",
+            "loc.cc",
+            "ginta.page",
+            "solidres.page",
+            "ceero.site",
+            "gcorecdn.com",
+            "mailerpage.io",
+            "subscribepage.io",
+            "prod.enter.pro",
+            "fastedge.app",
+            "uncld.dev",
+            "kliv.site",
+            "nippy.site",
         ] {
             let first = Location::from_input(&format!("https://alice.{suffix}/")).unwrap();
             let second = Location::from_input(&format!("https://bob.{suffix}/")).unwrap();
@@ -638,6 +688,26 @@ mod tests {
             assert_eq!(
                 jar.cookie_header_for(&first, same_cookie_site(&first, &second), false, true),
                 None
+            );
+        }
+    }
+
+    #[test]
+    fn removed_public_suffix_rules_share_cookie_sites_again() {
+        for suffix in ["imagine.diy", "imagine-proxy.work"] {
+            let first = Location::from_input(&format!("https://alice.{suffix}/")).unwrap();
+            let second = Location::from_input(&format!("https://bob.{suffix}/")).unwrap();
+            assert!(same_cookie_site(&first, &second), "{suffix}");
+
+            let mut jar = CookieJar::default();
+            assert!(
+                jar.absorb(&first, &format!("shared=1; Domain={suffix}")),
+                "{suffix}"
+            );
+            assert_eq!(
+                jar.cookie_header(&second).as_deref(),
+                Some("shared=1"),
+                "{suffix}"
             );
         }
     }
