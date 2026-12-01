@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.2 — Dependency and decoder maintenance
+
+- Update URL handling to patched 2.5.9 and refresh public-suffix rules used for cookie-domain and same-site checks.
+- Update cookie and character-decoding dependencies; improve the Linux file-dialog start directory when using the Zenity fallback.
+- Fix JPEG decoding of clipped final MCU rows.
+
 ## 1.13.0 — Fuzzing and dependency checks
 
 - Fuzz the code that handles untrusted input: the browser's reading of tab and
