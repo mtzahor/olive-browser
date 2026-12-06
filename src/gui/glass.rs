@@ -8,9 +8,9 @@
 use crate::gui::theme::Palette;
 use eframe::egui::{
     self, Color32, ColorImage, CornerRadius, Id, LayerId, Mesh, Order, Pos2, Rect, Shape, Stroke,
-    StrokeKind, TextureId, TextureOptions,
+    StrokeKind, TextureId, TextureOptions, Vec2,
     epaint::{RectShape, Shadow},
-    pos2,
+    pos2, vec2,
 };
 use lens::Lens;
 
@@ -80,25 +80,43 @@ pub fn capture(ctx: &egui::Context) -> Shape {
 }
 
 /// Soften the page under `band`, which covers `rect`, so that the frame
-/// reads over any page: the page blurs, and a veil deepens toward the window
-/// edge, both fading out toward the page.
+/// reads over any page: the page blurs with a smooth scroll-edge curve, and
+/// a veil deepens toward the window edge, both fading out toward the page.
 pub fn band_backdrop(ctx: &egui::Context, rect: Rect, band: Band, palette: &Palette) -> Shape {
     let (edge, inner) = match band {
         Band::Top => (rect.top(), rect.bottom()),
         Band::Bottom => (rect.bottom(), rect.top()),
     };
-    // Whole across the frame's controls, then softening into the page.
-    let whole = edge + (inner - edge) * 0.7;
+    if palette.reduce_transparency {
+        return Shape::Vec(vec![
+            RectShape::filled(rect, CornerRadius::ZERO, palette.chrome).into(),
+            Shape::line_segment(
+                [pos2(rect.left(), inner), pos2(rect.right(), inner)],
+                Stroke::new(1.0, palette.border),
+            ),
+        ]);
+    }
+    // Whole across the frame's controls, then ease smoothly into the page.
+    let whole = edge + (inner - edge) * 0.58;
+    const STEPS: usize = 6;
     let mut veil = Mesh::default();
-    for (y, color) in [
-        (edge, palette.veil),
-        (whole, palette.veil.gamma_multiply(0.8)),
-        (inner, Color32::TRANSPARENT),
-    ] {
+    for step in 0..=STEPS {
+        let t = step as f32 / STEPS as f32;
+        let y = whole + (inner - whole) * t;
+        let fade = 1.0 - t * t * (3.0 - 2.0 * t);
+        let color = if step == 0 {
+            palette.veil
+        } else {
+            palette.veil.gamma_multiply(0.85 * fade)
+        };
+        if step == 0 {
+            veil.colored_vertex(pos2(rect.left(), edge), palette.veil);
+            veil.colored_vertex(pos2(rect.right(), edge), palette.veil);
+        }
         veil.colored_vertex(pos2(rect.left(), y), color);
         veil.colored_vertex(pos2(rect.right(), y), color);
     }
-    for row in 0..2 {
+    for row in 0..=STEPS as u32 {
         let top = row * 2;
         veil.add_triangle(top, top + 1, top + 2);
         veil.add_triangle(top + 1, top + 3, top + 2);
@@ -109,8 +127,9 @@ pub fn band_backdrop(ctx: &egui::Context, rect: Rect, band: Band, palette: &Pale
             rect,
             CornerRadius::ZERO,
             Lens {
-                blur: 12.0,
+                blur: 10.0 + 6.0 * palette.glass_tint,
                 refraction: 0.0,
+                vibrancy: 1.08,
                 fade: Some((whole, inner)),
             },
         ),
@@ -186,7 +205,14 @@ pub fn pane(
     palette: &Palette,
     kind: Pane,
 ) -> Shape {
-    pane_shape(ctx, rect, radius.into(), palette, kind, false)
+    pane_shape(ctx, rect, radius.into(), palette, kind, Surface::Backdrop)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Surface {
+    Backdrop,
+    Band,
+    Overlay,
 }
 
 /// Whether `ui` paints in a band of the frame, over the page.
@@ -196,67 +222,208 @@ fn over_page(ui: &egui::Ui) -> bool {
         .any(|band| ui.layer_id() == band.layer())
 }
 
-/// A pane's shadow, glass, sheen and rims. Glass over the page shows it
-/// through a lens beneath a tint that keeps the pane readable on any page.
+/// A pane's shadow, glass, sheen, directional specular rim and edge diffusion.
+/// Glass over the page or in overlays shows what lies beneath through a lens
+/// beneath a tint that keeps the pane readable on any surface.
 fn pane_shape(
     ctx: &egui::Context,
     rect: Rect,
     radius: CornerRadius,
     palette: &Palette,
     kind: Pane,
-    over_page: bool,
+    surface: Surface,
+) -> Shape {
+    pane_shape_tinted(ctx, rect, radius, palette, kind, surface, None)
+}
+
+fn pane_shape_tinted(
+    ctx: &egui::Context,
+    rect: Rect,
+    radius: CornerRadius,
+    palette: &Palette,
+    kind: Pane,
+    surface: Surface,
+    custom_tint: Option<Color32>,
 ) -> Shape {
     let prominent = kind == Pane::Prominent;
+    let overlay = surface == Surface::Overlay;
     let shadow = Shadow {
-        offset: [0, if prominent { 5 } else { 3 }],
-        blur: if prominent { 20 } else { 12 },
+        offset: [
+            0,
+            if overlay {
+                10
+            } else if prominent {
+                6
+            } else {
+                3
+            },
+        ],
+        blur: if overlay {
+            28
+        } else if prominent {
+            22
+        } else {
+            14
+        },
         spread: 0,
-        color: if prominent {
+        color: if overlay || prominent {
             palette.glass_shadow
         } else {
             palette.glass_shadow.gamma_multiply(0.6)
         },
     };
-    let tint = match (over_page, prominent) {
-        (false, false) => palette.glass,
-        (false, true) => palette.glass_strong,
-        (true, false) => palette.page_glass,
-        (true, true) => palette.page_glass_strong,
-    };
+    let tint = custom_tint.unwrap_or(match (surface, prominent) {
+        (Surface::Overlay, _) => palette.overlay_glass,
+        (Surface::Backdrop, false) => palette.glass,
+        (Surface::Backdrop, true) => palette.glass_strong,
+        (Surface::Band, false) => palette.page_glass,
+        (Surface::Band, true) => palette.page_glass_strong,
+    });
     let mut shapes = vec![shadow.as_shape(rect, radius).into()];
-    if over_page {
-        shapes.push(lens::pane(
-            ctx,
-            rect,
-            radius,
-            Lens {
-                blur: 14.0,
-                refraction: 5.0,
-                fade: None,
-            },
-        ));
+    if !palette.reduce_transparency && matches!(surface, Surface::Band | Surface::Overlay) {
+        let lens = Lens {
+            blur: (if overlay { 16.0 } else { 12.0 }) + 6.0 * palette.glass_tint,
+            refraction: (if overlay {
+                4.0
+            } else if prominent {
+                6.0
+            } else {
+                4.5
+            }) * (1.0 - 0.35 * palette.glass_tint),
+            vibrancy: 1.24 - 0.14 * palette.glass_tint,
+            fade: None,
+        };
+        if overlay {
+            shapes.push(lens::capture(ctx, ctx.content_rect()));
+        }
+        shapes.push(lens::pane(ctx, rect, radius, lens));
     }
-    shapes.extend([
-        RectShape::filled(rect, radius, tint).into(),
-        RectShape::filled(rect, radius, palette.sheen)
-            .with_texture(sheen(ctx), Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)))
+    shapes.push(RectShape::filled(rect, radius, tint).into());
+    if !palette.reduce_transparency {
+        shapes.push(
+            RectShape::filled(rect, radius, palette.sheen)
+                .with_texture(sheen(ctx), Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)))
+                .into(),
+        );
+        shapes.push(directional_rim(rect, radius, palette, prominent));
+    } else {
+        shapes.push(
+            RectShape::stroke(
+                rect,
+                radius,
+                Stroke::new(1.0, palette.rim),
+                StrokeKind::Inside,
+            )
             .into(),
+        );
+    }
+    shapes.push(
         RectShape::stroke(
             rect,
             radius,
-            Stroke::new(1.0, palette.rim),
-            StrokeKind::Inside,
-        )
-        .into(),
-        RectShape::stroke(
-            rect,
-            radius,
-            Stroke::new(1.0, palette.hairline),
+            Stroke::new(1.0, palette.edge_diffusion),
             StrokeKind::Outside,
         )
         .into(),
-    ]);
+    );
     Shape::Vec(shapes)
+}
+
+/// A 1.5pt inside bevel highlight lit from above, softening along the sides
+/// and catching a gentle bounce along the foot of the pane.
+fn directional_rim(rect: Rect, radius: CornerRadius, palette: &Palette, prominent: bool) -> Shape {
+    let half_w = rect.width() * 0.5;
+    let half_h = rect.height() * 0.5;
+    if half_w <= 1.5 || half_h <= 1.5 {
+        return Shape::Noop;
+    }
+    let thickness = 1.5_f32.min(half_w).min(half_h);
+    let max_r = half_w.min(half_h);
+    let clamp_r = |r: u8| f32::from(r).min(max_r);
+    let pi = std::f32::consts::PI;
+    let corners = [
+        (
+            clamp_r(radius.nw),
+            pos2(
+                rect.left() + clamp_r(radius.nw),
+                rect.top() + clamp_r(radius.nw),
+            ),
+            pi,
+            1.5 * pi,
+        ),
+        (
+            clamp_r(radius.ne),
+            pos2(
+                rect.right() - clamp_r(radius.ne),
+                rect.top() + clamp_r(radius.ne),
+            ),
+            1.5 * pi,
+            2.0 * pi,
+        ),
+        (
+            clamp_r(radius.se),
+            pos2(
+                rect.right() - clamp_r(radius.se),
+                rect.bottom() - clamp_r(radius.se),
+            ),
+            0.0,
+            0.5 * pi,
+        ),
+        (
+            clamp_r(radius.sw),
+            pos2(
+                rect.left() + clamp_r(radius.sw),
+                rect.bottom() - clamp_r(radius.sw),
+            ),
+            0.5 * pi,
+            pi,
+        ),
+    ];
+
+    const CORNER_STEPS: usize = 6;
+    let mut samples: Vec<(Pos2, Vec2)> = Vec::with_capacity(4 * (CORNER_STEPS + 1));
+    for (r, center, start, end) in corners {
+        let steps = if r > 0.5 { CORNER_STEPS } else { 1 };
+        for step in 0..=steps {
+            let angle = start + (end - start) * (step as f32 / steps as f32);
+            let normal = vec2(angle.cos(), angle.sin());
+            samples.push((center + normal * r, normal));
+        }
+    }
+
+    let side_rim = palette
+        .rim
+        .gamma_multiply(if prominent { 0.24 } else { 0.16 });
+    let top_rim = if prominent {
+        palette.rim
+    } else {
+        palette.rim.gamma_multiply(0.88)
+    };
+    let mut mesh = Mesh::default();
+    for (outer, normal) in &samples {
+        let top_light = (-0.22 * normal.x - 0.975 * normal.y)
+            .clamp(0.0, 1.0)
+            .powf(1.2);
+        let bottom_bounce = (0.18 * normal.x + 0.98 * normal.y)
+            .clamp(0.0, 1.0)
+            .powf(1.5);
+        let lit = mix(side_rim, top_rim, top_light);
+        let edge_color = mix(lit, palette.rim_bottom, bottom_bounce * (1.0 - top_light));
+        let inner_color = edge_color.gamma_multiply(0.18);
+        mesh.colored_vertex(*outer, edge_color);
+        mesh.colored_vertex(*outer - *normal * thickness, inner_color);
+    }
+    let count = samples.len() as u32;
+    for i in 0..count {
+        let next = (i + 1) % count;
+        let o0 = i * 2;
+        let i0 = o0 + 1;
+        let o1 = next * 2;
+        let i1 = o1 + 1;
+        mesh.add_triangle(o0, o1, i0);
+        mesh.add_triangle(o1, i1, i0);
+    }
+    Shape::mesh(mesh)
 }
 
 /// Reserve a paint slot for a pane behind content that is not laid out yet.
@@ -273,9 +440,14 @@ pub fn fill(
     palette: &Palette,
     kind: Pane,
 ) {
+    let surface = if over_page(ui) {
+        Surface::Band
+    } else {
+        Surface::Backdrop
+    };
     ui.painter().set(
         slot,
-        pane_shape(ui.ctx(), rect, radius.into(), palette, kind, over_page(ui)),
+        pane_shape(ui.ctx(), rect, radius.into(), palette, kind, surface),
     );
 }
 
@@ -296,6 +468,63 @@ pub fn capsule<R>(
         radius,
         palette,
         Pane::Regular,
+    );
+    inner
+}
+
+/// Lay out `content` on a glass pane with a custom tint (such as warning or
+/// error banners) inside the frame bands.
+pub fn tinted_capsule<R>(
+    ui: &mut egui::Ui,
+    margin: impl Into<egui::Margin>,
+    radius: impl Into<CornerRadius>,
+    palette: &Palette,
+    tint: Color32,
+    content: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let slot = reserve(ui);
+    let inner = egui::Frame::new().inner_margin(margin).show(ui, content);
+    let surface = if over_page(ui) {
+        Surface::Band
+    } else {
+        Surface::Backdrop
+    };
+    ui.painter().set(
+        slot,
+        pane_shape_tinted(
+            ui.ctx(),
+            inner.response.rect,
+            radius.into(),
+            palette,
+            Pane::Prominent,
+            surface,
+            Some(tint),
+        ),
+    );
+    inner
+}
+
+/// Lay out `content` on a floating Liquid Glass overlay (such as a dropdown
+/// menu or popover), capturing and refracting whatever sits beneath it.
+pub fn overlay_capsule<R>(
+    ui: &mut egui::Ui,
+    margin: impl Into<egui::Margin>,
+    radius: impl Into<CornerRadius>,
+    palette: &Palette,
+    content: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let slot = reserve(ui);
+    let inner = egui::Frame::new().inner_margin(margin).show(ui, content);
+    ui.painter().set(
+        slot,
+        pane_shape(
+            ui.ctx(),
+            inner.response.rect,
+            radius.into(),
+            palette,
+            Pane::Prominent,
+            Surface::Overlay,
+        ),
     );
     inner
 }
@@ -432,5 +661,29 @@ mod tests {
             backdrop_color(&palette, screen, screen.right_bottom()),
             palette.backdrop[2]
         );
+    }
+
+    #[test]
+    fn reduce_transparency_omits_lenses_and_uses_solid_band_surface() {
+        let palette = Theme::Light.palette_with(0.5, true);
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(400.0, 60.0));
+        let output = frame(&ctx, |ui| {
+            in_band(ui, Band::Top, |ui| {
+                ui.painter()
+                    .add(band_backdrop(ui.ctx(), rect, Band::Top, &palette));
+                let slot = reserve(ui);
+                fill(ui, slot, rect.shrink(8.0), 22, &palette, Pane::Prominent);
+            });
+        });
+        fn callbacks(shape: &Shape) -> usize {
+            match shape {
+                Shape::Callback(_) => 1,
+                Shape::Vec(shapes) => shapes.iter().map(callbacks).sum(),
+                _ => 0,
+            }
+        }
+        let callback_count: usize = output.shapes.iter().map(|s| callbacks(&s.shape)).sum();
+        assert_eq!(callback_count, 0);
     }
 }

@@ -400,6 +400,15 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    pub fn corner_radius(mut self, radius: impl Into<egui::CornerRadius>) -> Self {
+        self.button = self.button.corner_radius(radius);
+        self
+    }
+
+    pub fn pill(self) -> Self {
+        self.corner_radius(18)
+    }
+
     pub fn warning(mut self, warning: bool) -> Self {
         self.warning = warning;
         self
@@ -433,7 +442,7 @@ impl<'a> IconButton<'a> {
     pub fn small(mut self) -> Self {
         self.button = self.button.small();
         if self.icon_only {
-            self.button = self.button.min_size(Vec2::splat(24.0));
+            self.button = self.button.min_size(Vec2::splat(24.0)).corner_radius(12);
         }
         self
     }
@@ -442,12 +451,15 @@ impl<'a> IconButton<'a> {
 impl Widget for IconButton<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
         if self.primary {
-            let palette = crate::gui::theme::Theme::from_visuals(ui.visuals()).palette();
+            let palette = crate::gui::theme::Theme::active_palette(ui);
             self.color = Some(palette.on_accent);
             // Set the text via a local style so callers keep their size and other options.
             return ui
                 .scope(|ui| {
                     ui.visuals_mut().override_text_color = Some(palette.on_accent);
+                    let widgets = &mut ui.visuals_mut().widgets;
+                    widgets.inactive.bg_stroke = Stroke::new(1.0, Color32::from_white_alpha(72));
+                    widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_white_alpha(115));
                     self.button = self.button.fill(palette.accent);
                     self.primary = false;
                     self.ui(ui)
@@ -541,17 +553,29 @@ pub fn quiet_text_button(ui: &mut Ui, text: impl Into<RichText>, width: f32) -> 
 }
 
 pub fn menu(ui: &mut Ui, icon: Icon, label: &str, content: impl FnOnce(&mut Ui)) {
-    let response = ui.add(IconButton::new(icon, label).small().quiet());
-    egui::Popup::menu(&response).show(content);
+    let response = ui.add(
+        IconButton::new(icon, label)
+            .small()
+            .corner_radius(12)
+            .quiet(),
+    );
+    let palette = crate::gui::theme::Theme::active_palette(ui);
+    egui::Popup::menu(&response)
+        .frame(egui::Frame::NONE)
+        .show(|ui| {
+            crate::gui::glass::overlay_capsule(ui, egui::Margin::same(8), 18, &palette, |ui| {
+                content(ui);
+            });
+        });
 }
 
 /// A rounded text field led by a magnifying glass, for find and history search.
 pub fn search_field(ui: &mut Ui, edit: egui::TextEdit<'_>) -> Response {
     const ICON: &str = "search-field-icon";
-    let palette = crate::gui::theme::Theme::from_visuals(ui.visuals()).palette();
+    let palette = crate::gui::theme::Theme::active_palette(ui);
     let output = ui
         .scope(|ui| {
-            crate::gui::theme::Theme::round_fields(ui.visuals_mut(), 16);
+            crate::gui::theme::Theme::round_fields(ui.visuals_mut(), 18);
             edit.prefix(Atom::custom(IdSalt::new(ICON), Vec2::splat(16.0)))
                 .margin(egui::vec2(10.0, 6.0))
                 .show(ui)

@@ -14,7 +14,7 @@ pub struct DailyWindows {
     pub settings: bool,
 }
 
-/// A titled group of related settings on a card.
+/// A titled group of related settings on a card, concentric with its window.
 fn section(
     ui: &mut egui::Ui,
     palette: Palette,
@@ -22,10 +22,15 @@ fn section(
     title: &str,
     add: impl FnOnce(&mut egui::Ui),
 ) {
+    let fill = if palette.reduce_transparency {
+        palette.canvas
+    } else {
+        palette.glass_strong.gamma_multiply(0.65)
+    };
     egui::Frame::new()
-        .fill(palette.canvas)
+        .fill(fill)
         .stroke(egui::Stroke::new(1.0, palette.border))
-        .corner_radius(10)
+        .corner_radius(12)
         .inner_margin(14)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -41,22 +46,33 @@ fn section(
     ui.add_space(10.0);
 }
 
-/// Light and Dark as two joined toggle buttons.
-fn theme_choice(ui: &mut egui::Ui, value: &mut Theme) {
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        for (theme, icon, label) in [
-            (Theme::Light, Icon::Sun, "Light"),
-            (Theme::Dark, Icon::Moon, "Dark"),
-        ] {
-            if ui
-                .add(IconButton::new(icon, label).selected(*value == theme))
-                .clicked()
-            {
-                *value = theme;
-            }
-        }
-    });
+/// Light and Dark as two joined pill buttons inside a recessed glass track.
+fn theme_choice(ui: &mut egui::Ui, palette: Palette, value: &mut Theme) {
+    egui::Frame::new()
+        .fill(palette.well)
+        .stroke(egui::Stroke::new(1.0, palette.hairline))
+        .corner_radius(14)
+        .inner_margin(3)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (theme, icon, label) in [
+                    (Theme::Light, Icon::Sun, "Light"),
+                    (Theme::Dark, Icon::Moon, "Dark"),
+                ] {
+                    if ui
+                        .add(
+                            IconButton::new(icon, label)
+                                .corner_radius(11)
+                                .selected(*value == theme),
+                        )
+                        .clicked()
+                    {
+                        *value = theme;
+                    }
+                }
+            });
+        });
 }
 
 impl DailyWindows {
@@ -67,7 +83,7 @@ impl DailyWindows {
         downloads: &mut Downloads,
         favicons: &mut Favicons,
     ) -> Option<String> {
-        let palette = profile.data.settings.browser_theme.palette();
+        let palette = profile.data.settings.palette();
         let mut open_url = None;
         if self.bookmarks {
             let mut open = true;
@@ -149,11 +165,41 @@ impl DailyWindows {
                         ui.label(RichText::new("Make Olive feel at home.").weak());
                         ui.horizontal(|ui| {
                             ui.label("Browser theme");
-                            theme_choice(ui, &mut profile.data.settings.browser_theme);
+                            theme_choice(
+                                ui,
+                                palette,
+                                &mut profile.data.settings.browser_theme,
+                            );
                         });
+                        ui.add_space(2.0);
+                        ui.horizontal(|ui| {
+                            ui.label("Glass style");
+                            ui.add_enabled_ui(
+                                !profile.data.settings.reduce_transparency,
+                                |ui| {
+                                    ui.label(RichText::new("Clear").small().weak());
+                                    ui.add(
+                                        egui::Slider::new(
+                                            &mut profile.data.settings.glass_tint,
+                                            0.0..=1.0,
+                                        )
+                                        .step_by(0.01)
+                                        .show_value(false),
+                                    )
+                                    .on_hover_text(
+                                        "Adjust Liquid Glass from Clear to Tinted",
+                                    );
+                                    ui.label(RichText::new("Tinted").small().weak());
+                                },
+                            );
+                        });
+                        ui.checkbox(
+                            &mut profile.data.settings.reduce_transparency,
+                            "Reduce transparency",
+                        );
                         ui.label(
                             RichText::new(
-                                "Applies to browser controls. Pages keep their own colors.",
+                                "Applies to browser controls; Reduce transparency swaps glass for solid surfaces. Pages keep their own colors.",
                             )
                             .small()
                             .weak(),
@@ -203,7 +249,7 @@ impl DailyWindows {
                         });
                         ui.horizontal(|ui| {
                             ui.label("Reading theme");
-                            theme_choice(ui, &mut profile.data.settings.focus.theme);
+                            theme_choice(ui, palette, &mut profile.data.settings.focus.theme);
                         });
                     });
                     if let Some(error) = &profile.error {

@@ -31,11 +31,11 @@ pub struct Choice {
 pub fn show(
     ui: &mut Ui,
     theme: Theme,
+    palette: Palette,
     bookmarks: &[Bookmark],
     history: &BrowsingHistory,
     favicons: &mut Favicons,
 ) -> Choice {
-    let palette = theme.palette();
     let mut choice = Choice::default();
     let recent: Vec<_> = history.entries().iter().take(MAX_RECENT).collect();
     let tiles = &bookmarks[..bookmarks.len().min(MAX_TILES)];
@@ -86,6 +86,7 @@ pub fn show(
                     ui.add_space(if quiet { 20.0 } else { 14.0 });
                     let button = IconButton::new(Icon::Folder, "Open HTML…")
                         .primary()
+                        .corner_radius(20)
                         .min_size(vec2(152.0, 40.0));
                     choice.open_file = ui.add(button).clicked();
                     ui.add_space(8.0);

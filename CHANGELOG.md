@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14.0 — macOS 27 Liquid Glass GUI
+
+- Add a continuous **Glass style** slider (**Clear** ↔ **Tinted**) and a **Reduce transparency** toggle in **Settings → Appearance**, persisted in the user profile with live updates across glass panes, menus, and floating windows.
+- Upgrade glass optics in the OpenGL lens shader and vector chrome with directional top-left specular rim highlights, bottom bounce reflections, outer edge diffusion for contrast over bright pages, and smoothstep scroll-edge gradients.
+- Render dropdown menus, status popovers, session recovery bars, and error banners as refracting Liquid Glass overlays and tinted capsules, and align corner radii and padding concentrically across tabs, toolbar capsules, find bar, status bar, DevTools, and settings cards.
+- Integrate macOS fullsize content view and transparent titlebar positioning with native traffic lights centered in the tab strip and window dragging on empty strip space.
+
 ## 1.13.2 — Dependency and decoder maintenance
 
 - Update URL handling to patched 2.5.9 and refresh public-suffix rules used for cookie-domain and same-site checks.

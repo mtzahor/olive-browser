@@ -36,11 +36,24 @@ impl DevTools {
             .min_size(egui::vec2(420.0, 280.0))
             .open(&mut self.open)
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.tab, Tab::Overview, "Overview");
-                    ui.selectable_value(&mut self.tab, Tab::Console, "Console");
-                    ui.selectable_value(&mut self.tab, Tab::Network, "Network");
-                });
+                let palette = crate::gui::theme::Theme::active_palette(ui);
+                egui::Frame::new()
+                    .fill(palette.well)
+                    .stroke(egui::Stroke::new(1.0, palette.hairline))
+                    .corner_radius(14)
+                    .inner_margin(3)
+                    .show(ui, |ui| {
+                        ui.scope(|ui| {
+                            crate::gui::theme::Theme::round_fields(ui.visuals_mut(), 11);
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 2.0;
+                                ui.selectable_value(&mut self.tab, Tab::Overview, "Overview");
+                                ui.selectable_value(&mut self.tab, Tab::Console, "Console");
+                                ui.selectable_value(&mut self.tab, Tab::Network, "Network");
+                            });
+                        });
+                    });
+                ui.add_space(4.0);
                 ui.separator();
                 let Some(loaded) = loaded else {
                     ui.label("No page is loaded in this tab.");

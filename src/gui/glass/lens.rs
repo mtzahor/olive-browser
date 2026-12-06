@@ -18,6 +18,8 @@ pub struct Lens {
     pub blur: f32,
     /// How far the rim bends the backdrop outward, in points.
     pub refraction: f32,
+    /// Color saturation multiplier for the refracted backdrop (1.0 = neutral).
+    pub vibrancy: f32,
     /// Screen heights, in points, where the glass is whole and where it has
     /// faded away, for panes that soften into the page.
     pub fade: Option<(f32, f32)>,
@@ -44,6 +46,7 @@ struct Resources {
     radii: Option<glow::UniformLocation>,
     blur: Option<glow::UniformLocation>,
     refraction: Option<glow::UniformLocation>,
+    vibrancy: Option<glow::UniformLocation>,
     fade: Option<glow::UniformLocation>,
 }
 
@@ -186,6 +189,7 @@ fn draw_pane(
         );
         gl.uniform_1_f32(resources.blur.as_ref(), lens.blur * scale);
         gl.uniform_1_f32(resources.refraction.as_ref(), lens.refraction * scale);
+        gl.uniform_1_f32(resources.vibrancy.as_ref(), lens.vibrancy);
         gl.uniform_2_f32(resources.fade.as_ref(), fade[0], fade[1]);
         gl.draw_arrays(glow::TRIANGLES, 0, 3);
         gl.bind_vertex_array(None);
@@ -202,8 +206,8 @@ void main() {
 ";
 
 /// The pane's rounded shape, from a signed distance in pixels; near the rim
-/// the backdrop bends outward, then a Gaussian-weighted spiral of samples from
-/// a coarse mip level blurs it.
+/// the backdrop bends smoothly outward, then a multi-tap spiral from mip
+/// levels blurs it with subtle optical vibrancy.
 const FRAGMENT: &str = r"
 uniform sampler2D u_backdrop;
 uniform vec2 u_texture_size;
@@ -211,6 +215,7 @@ uniform vec4 u_rect;
 uniform vec4 u_radii;
 uniform float u_blur;
 uniform float u_refraction;
+uniform float u_vibrancy;
 uniform vec2 u_fade;
 out vec4 frag_color;
 
@@ -228,7 +233,8 @@ void main() {
     float d = rounded_box(p - center, half_size, u_radii);
     float coverage = clamp(0.5 - d, 0.0, 1.0);
     if (u_fade.x != u_fade.y) {
-        coverage *= clamp((p.y - u_fade.y) / (u_fade.x - u_fade.y), 0.0, 1.0);
+        float t = clamp((p.y - u_fade.y) / (u_fade.x - u_fade.y), 0.0, 1.0);
+        coverage *= smoothstep(0.0, 1.0, t);
     }
     if (coverage <= 0.0) {
         discard;
@@ -239,23 +245,25 @@ void main() {
         rounded_box(p + dx - center, half_size, u_radii) - rounded_box(p - dx - center, half_size, u_radii),
         rounded_box(p + dy - center, half_size, u_radii) - rounded_box(p - dy - center, half_size, u_radii));
     normal /= max(length(normal), 0.0001);
-    float bevel = max(min(min(half_size.x, half_size.y), 3.0 * u_refraction), 1.0);
-    float rim = clamp(1.0 + d / bevel, 0.0, 1.0);
+    float bevel = max(min(min(half_size.x, half_size.y), 3.2 * u_refraction), 1.0);
+    float rim = smoothstep(0.0, 1.0, clamp(1.0 + d / bevel, 0.0, 1.0));
     vec2 q = p + normal * u_refraction * rim * rim;
     float lod = log2(max(u_blur * 0.25, 1.0));
+    float inner_lod = max(lod - 0.8, 0.0);
     vec3 sum = vec3(0.0);
     float total = 0.0;
     for (int i = 0; i < 16; i++) {
         float t = (float(i) + 0.5) / 16.0;
         float angle = float(i) * 2.39996;
         vec2 offset = u_blur * sqrt(t) * vec2(cos(angle), sin(angle));
-        float weight = exp(-2.0 * t);
-        sum += textureLod(u_backdrop, (q + offset) / u_texture_size, lod).rgb * weight;
+        float weight = exp(-1.9 * t);
+        float sample_lod = mix(inner_lod, lod, smoothstep(0.0, 0.5, t));
+        sum += textureLod(u_backdrop, (q + offset) / u_texture_size, sample_lod).rgb * weight;
         total += weight;
     }
     vec3 color = sum / total;
     float gray = dot(color, vec3(0.299, 0.587, 0.114));
-    color = clamp(mix(vec3(gray), color, 1.2), 0.0, 1.0);
+    color = clamp(mix(vec3(gray), color, u_vibrancy), 0.0, 1.0);
     frag_color = vec4(color * coverage, coverage);
 }
 ";
@@ -335,6 +343,7 @@ unsafe fn create(gl: &glow::Context) -> Result<Resources, String> {
             radii: uniform("u_radii"),
             blur: uniform("u_blur"),
             refraction: uniform("u_refraction"),
+            vibrancy: uniform("u_vibrancy"),
             fade: uniform("u_fade"),
         })
     }

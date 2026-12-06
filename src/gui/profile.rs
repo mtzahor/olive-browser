@@ -19,6 +19,10 @@ const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 #[serde(default)]
 pub struct Settings {
     pub browser_theme: crate::gui::theme::Theme,
+    /// Continuous glass appearance from Clear (0.0) to Tinted (1.0).
+    pub glass_tint: f32,
+    /// Replace translucent glass with solid, high-legibility surfaces.
+    pub reduce_transparency: bool,
     pub restore_session: bool,
     pub javascript_by_default: bool,
     pub default_zoom: u16,
@@ -29,12 +33,26 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             browser_theme: crate::gui::theme::Theme::default(),
+            glass_tint: crate::gui::theme::DEFAULT_GLASS_TINT,
+            reduce_transparency: false,
             restore_session: true,
             javascript_by_default: false,
             default_zoom: 100,
             focus: FocusSettings::default(),
             download_directory: None,
         }
+    }
+}
+
+impl Settings {
+    pub fn palette(&self) -> crate::gui::theme::Palette {
+        self.browser_theme
+            .palette_with(self.glass_tint, self.reduce_transparency)
+    }
+
+    pub fn apply_theme(&self, ctx: &eframe::egui::Context) {
+        self.browser_theme
+            .apply_with(ctx, self.glass_tint, self.reduce_transparency);
     }
 }
 
@@ -209,6 +227,12 @@ fn validate_zoom(zoom: u16) -> Result<(), String> {
     }
     Ok(())
 }
+fn validate_glass_tint(glass_tint: f32) -> Result<(), String> {
+    if !glass_tint.is_finite() || !(0.0..=1.0).contains(&glass_tint) {
+        return Err("invalid glass appearance".into());
+    }
+    Ok(())
+}
 fn canonical_url(url: &str) -> Result<String, String> {
     Ok(
         Location::from_url(Url::parse(url).map_err(|e| e.to_string())?)?
@@ -231,6 +255,7 @@ fn read(path: &Path) -> Result<Data, String> {
         return Err("invalid active tab".into());
     }
     validate_zoom(data.settings.default_zoom)?;
+    validate_glass_tint(data.settings.glass_tint)?;
     validate_focus(&data.settings.focus)?;
     if data
         .settings
@@ -371,6 +396,9 @@ mod tests {
         let mut invalid = Data::default();
         invalid.settings.default_zoom = 0;
         values.push(serde_json::to_string(&invalid).unwrap());
+        let mut invalid_tint = Data::default();
+        invalid_tint.settings.glass_tint = 1.5;
+        values.push(serde_json::to_string(&invalid_tint).unwrap());
         for bytes in values {
             fs::write(&path, &bytes).unwrap();
             let mut profile = Profile::load(path.clone());

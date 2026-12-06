@@ -23,7 +23,7 @@ impl FindBar {
         self.scroll = true;
     }
     pub fn show(&mut self, ui: &mut egui::Ui, count: usize) {
-        let palette = Theme::from_visuals(ui.visuals()).palette();
+        let palette = Theme::active_palette(ui);
         egui::Panel::top("find-bar")
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
@@ -34,7 +34,7 @@ impl FindBar {
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
-                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 20, &palette, |ui| {
+                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 22, &palette, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             let response = ui_icons::search_field(

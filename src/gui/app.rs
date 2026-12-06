@@ -122,28 +122,49 @@ impl Tab {
         }
     }
 
-    fn focus_toolbar(&mut self, ui: &mut egui::Ui, busy: bool) {
+    fn focus_toolbar(
+        &mut self,
+        ui: &mut egui::Ui,
+        busy: bool,
+        settings: &crate::gui::profile::Settings,
+    ) {
         let previous_style = ui.style().clone();
         // Theme just the reading surface; the browser returns to its normal appearance on exit.
-        ui.style_mut().visuals = self.focus_settings.theme.reading_visuals();
+        ui.style_mut().visuals = self
+            .focus_settings
+            .theme
+            .visuals_with(settings.glass_tint, settings.reduce_transparency);
+        ui.style_mut().visuals.panel_fill = self.focus_settings.theme.reading_paper();
         // Focus keeps the glass frame in the reading theme's colors.
-        let palette = self.focus_settings.theme.palette();
+        let palette = self
+            .focus_settings
+            .theme
+            .palette_with(settings.glass_tint, settings.reduce_transparency);
+        let left_margin = 12;
         egui::Panel::top("focus_toolbar")
             .exact_size(60.0)
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
-                left: 12,
+                left: left_margin,
                 right: 12,
                 top: 4,
                 bottom: 8,
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
-                    ui.spacing_mut().button_padding = egui::vec2(12.0, 9.0);
-                    glass::capsule(ui, egui::Margin::symmetric(6, 2), CAPSULE, &palette, |ui| {
+                    let drag = ui.interact(
+                        ui.max_rect(),
+                        egui::Id::unique("focus-bar-drag"),
+                        egui::Sense::drag(),
+                    );
+                    if drag.drag_started() {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
+                    ui.spacing_mut().button_padding = egui::vec2(10.0, 8.0);
+                    glass::capsule(ui, egui::Margin::symmetric(6, 4), CAPSULE, &palette, |ui| {
                         ui.horizontal(|ui| {
                             if ui
-                                .add(IconButton::new(Icon::Back, "Exit Focus"))
+                                .add(IconButton::new(Icon::Back, "Exit Focus").pill())
                                 .on_hover_text("Return to the page (Esc)")
                                 .clicked()
                             {
@@ -207,6 +228,7 @@ impl Tab {
                                     }
                                     let appearance =
                                         IconButton::new(Icon::Appearance, "Appearance")
+                                            .pill()
                                             .selected(self.focus_panel);
                                     if ui
                                         .add(appearance)
@@ -232,7 +254,8 @@ impl Tab {
                 }))
                 .show(ui, |ui| {
                     glass::in_band(ui, Band::Top, |ui| {
-                        glass::capsule(ui, egui::Margin::symmetric(14, 8), 20, &palette, |ui| {
+                        glass::capsule(ui, egui::Margin::symmetric(12, 6), 20, &palette, |ui| {
+                            Theme::round_fields(ui.visuals_mut(), 14);
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing.y = 8.0;
                                 ui.spacing_mut().button_padding = egui::vec2(12.0, 8.0);
@@ -780,6 +803,15 @@ const SCRIPT_TOGGLE_HINT: &str = "Reload this page with JavaScript enabled or di
     Use only for pages you trust: workers can still read local files and use the network. \
     New addresses use the JavaScript default in Settings.";
 
+fn macos_traffic_light_inset(ctx: &egui::Context) -> i8 {
+    if cfg!(target_os = "macos") && !ctx.input(|input| input.viewport().fullscreen.unwrap_or(false))
+    {
+        78
+    } else {
+        0
+    }
+}
+
 fn shortcut(ctx: &egui::Context, modifiers: egui::Modifiers, key: egui::Key) -> bool {
     ctx.input_mut(|input| input.consume_shortcut(&egui::KeyboardShortcut::new(modifiers, key)))
 }
@@ -792,7 +824,7 @@ impl Tab {
         autofocus: bool,
         devtools_open: &mut bool,
     ) -> Option<Location> {
-        let palette = shared.profile.data.settings.browser_theme.palette();
+        let palette = shared.profile.data.settings.palette();
         // Panels share the root UI; leave no unpainted gap between them.
         ui.spacing_mut().item_spacing.y = 0.0;
         let ctx = ui.ctx().clone();
@@ -816,7 +848,7 @@ impl Tab {
             self.toolbar(ui, shared, &mut actions, focus_address, busy, devtools_open);
             self.status_bar(ui, palette, &mut actions, busy);
         } else {
-            self.focus_toolbar(ui, busy);
+            self.focus_toolbar(ui, busy, &shared.profile.data.settings);
         }
 
         // Apply keyboard shortcuts and status-bar button clicks together, after
@@ -872,6 +904,7 @@ impl Tab {
                     let choice = new_tab::show(
                         ui,
                         shared.profile.data.settings.browser_theme,
+                        palette,
                         &shared.profile.data.bookmarks,
                         &shared.browsing_history,
                         &mut shared.favicons,
@@ -968,7 +1001,7 @@ impl Tab {
         busy: bool,
         devtools_open: &mut bool,
     ) {
-        let palette = shared.profile.data.settings.browser_theme.palette();
+        let palette = shared.profile.data.settings.palette();
         let working = self.working();
         let mut address_pane = egui::Rect::NOTHING;
         // Three glass capsules float above the page: navigation, the address,
@@ -1139,7 +1172,7 @@ impl Tab {
                                         if compact {
                                             IconButton::icon_only(Icon::Focus, "Focus mode").quiet()
                                         } else {
-                                            IconButton::new(Icon::Focus, "Focus").quiet()
+                                            IconButton::new(Icon::Focus, "Focus").pill().quiet()
                                         },
                                     )
                                     .on_disabled_hover_text(if readable {
@@ -1197,10 +1230,12 @@ impl Tab {
             let width = track.width() * 0.35;
             let left = track.left() - width + phase * (track.width() + width);
             let bar = egui::Rect::from_min_max(
-                egui::pos2(left.max(track.left()), track.bottom() - 3.0),
+                egui::pos2(left.max(track.left()), track.bottom() - 3.5),
                 egui::pos2((left + width).min(track.right()), track.bottom() - 1.0),
             );
-            ui.painter().rect_filled(bar, 1, palette.accent);
+            ui.painter()
+                .rect_filled(bar.expand(1.0), 2, palette.accent.gamma_multiply(0.28));
+            ui.painter().rect_filled(bar, 1.5, palette.accent);
             ui.ctx().request_repaint();
         }
     }
@@ -1212,94 +1247,116 @@ impl Tab {
         actions: &mut TabActions,
         devtools_open: &mut bool,
     ) {
+        let palette = shared.profile.data.settings.palette();
         let keys = |modifiers, key| {
             menu.ctx
                 .format_shortcut(&egui::KeyboardShortcut::new(modifiers, key))
         };
-        egui::Popup::menu(menu).show(|ui| {
-            ui.set_min_width(250.0);
-            ui.spacing_mut().item_spacing.y = 2.0;
-            ui.spacing_mut().button_padding = egui::vec2(8.0, 6.0);
-            ui.horizontal(|ui| {
-                ui.add(egui::Image::new(&shared.icon).fit_to_exact_size(egui::vec2(20.0, 20.0)));
-                ui.label(RichText::new("Olive Browser").strong());
+        egui::Popup::menu(menu).frame(egui::Frame::NONE).show(|ui| {
+            glass::overlay_capsule(ui, egui::Margin::same(8), 18, &palette, |ui| {
+                ui.set_min_width(250.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.spacing_mut().button_padding = egui::vec2(8.0, 6.0);
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::Image::new(&shared.icon).fit_to_exact_size(egui::vec2(20.0, 20.0)),
+                    );
+                    ui.label(RichText::new("Olive Browser").strong());
+                });
+                ui.separator();
+                if ui
+                    .add(
+                        IconButton::new(Icon::Folder, "Open HTML…")
+                            .corner_radius(10)
+                            .quiet()
+                            .shortcut(keys(egui::Modifiers::COMMAND, egui::Key::O)),
+                    )
+                    .clicked()
+                {
+                    actions.open_file = true;
+                    ui.close();
+                }
+                if ui
+                    .add(
+                        IconButton::new(Icon::History, "History")
+                            .corner_radius(10)
+                            .quiet()
+                            .warning(shared.browsing_history.error().is_some())
+                            .shortcut(keys(
+                                egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                                egui::Key::H,
+                            )),
+                    )
+                    .clicked()
+                {
+                    actions.show_history = true;
+                    ui.close();
+                }
+                if ui
+                    .add(
+                        IconButton::new(Icon::Bookmark, "Bookmarks")
+                            .corner_radius(10)
+                            .quiet(),
+                    )
+                    .clicked()
+                {
+                    actions.show_bookmarks = true;
+                    ui.close();
+                }
+                if ui
+                    .add(
+                        IconButton::new(Icon::Download, "Downloads")
+                            .corner_radius(10)
+                            .quiet(),
+                    )
+                    .clicked()
+                {
+                    actions.show_downloads = true;
+                    ui.close();
+                }
+                if ui
+                    .add_enabled(
+                        self.loaded.is_some(),
+                        IconButton::new(Icon::Page, "Save page…")
+                            .corner_radius(10)
+                            .quiet(),
+                    )
+                    .clicked()
+                {
+                    actions.download_current = true;
+                    ui.close();
+                }
+                ui.separator();
+                if ui
+                    .add(
+                        IconButton::new(Icon::Settings, "Settings")
+                            .corner_radius(10)
+                            .quiet(),
+                    )
+                    .clicked()
+                {
+                    actions.show_settings = true;
+                    ui.close();
+                }
+                if ui
+                    .add(
+                        IconButton::new(Icon::Code, "Developer tools")
+                            .corner_radius(10)
+                            .quiet()
+                            .shortcut(keys(egui::Modifiers::NONE, egui::Key::F12)),
+                    )
+                    .clicked()
+                {
+                    *devtools_open = true;
+                    ui.close();
+                }
+                ui.separator();
+                ui.label(
+                    RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
+                        .small()
+                        .weak(),
+                );
             });
-            ui.separator();
-            if ui
-                .add(
-                    IconButton::new(Icon::Folder, "Open HTML…")
-                        .quiet()
-                        .shortcut(keys(egui::Modifiers::COMMAND, egui::Key::O)),
-                )
-                .clicked()
-            {
-                actions.open_file = true;
-                ui.close();
-            }
-            if ui
-                .add(
-                    IconButton::new(Icon::History, "History")
-                        .quiet()
-                        .warning(shared.browsing_history.error().is_some())
-                        .shortcut(keys(
-                            egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
-                            egui::Key::H,
-                        )),
-                )
-                .clicked()
-            {
-                actions.show_history = true;
-                ui.close();
-            }
-            if ui
-                .add(IconButton::new(Icon::Bookmark, "Bookmarks").quiet())
-                .clicked()
-            {
-                actions.show_bookmarks = true;
-                ui.close();
-            }
-            if ui
-                .add(IconButton::new(Icon::Download, "Downloads").quiet())
-                .clicked()
-            {
-                actions.show_downloads = true;
-                ui.close();
-            }
-            if ui
-                .add_enabled(
-                    self.loaded.is_some(),
-                    IconButton::new(Icon::Page, "Save page…").quiet(),
-                )
-                .clicked()
-            {
-                actions.download_current = true;
-                ui.close();
-            }
-            ui.separator();
-            if ui
-                .add(IconButton::new(Icon::Settings, "Settings").quiet())
-                .clicked()
-            {
-                actions.show_settings = true;
-                ui.close();
-            }
-            if ui
-                .add(
-                    IconButton::new(Icon::Code, "Developer tools")
-                        .quiet()
-                        .shortcut(keys(egui::Modifiers::NONE, egui::Key::F12)),
-                )
-                .clicked()
-            {
-                *devtools_open = true;
-                ui.close();
-            }
-            ui.separator();
-            ui.label(
-                RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
-                    .small()
-                    .weak(),
-            );
         });
     }
 
@@ -1321,7 +1378,7 @@ impl Tab {
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Bottom, |ui| {
-                    glass::capsule(ui, egui::Margin::symmetric(8, 4), 18, &palette, |ui| {
+                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 16, &palette, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                             ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
@@ -1346,8 +1403,8 @@ impl Tab {
                             };
                             let chip = egui::Frame::new()
                                 .fill(fill)
-                                .corner_radius(6)
-                                .inner_margin(egui::Margin::symmetric(7, 3))
+                                .corner_radius(12)
+                                .inner_margin(egui::Margin::symmetric(8, 3))
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 5.0;
                                     let (rect, _) = ui.allocate_exact_size(
@@ -1369,10 +1426,11 @@ impl Tab {
                             if let Some(description) = site.description().filter(|_| !busy) {
                                 chip.on_hover_text(description);
                             }
-                            // Zoom out, reset and in share one outlined group.
+                            // Zoom out, reset and in share one recessed glass pill.
                             egui::Frame::new()
-                                .stroke(egui::Stroke::new(1.0, palette.border))
-                                .corner_radius(7)
+                                .fill(palette.well)
+                                .stroke(egui::Stroke::new(1.0, palette.hairline))
+                                .corner_radius(12)
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 0.0;
                                     actions.zoom_out |= ui
@@ -1383,6 +1441,18 @@ impl Tab {
                                         )
                                         .on_hover_text("Zoom out (Cmd/Ctrl−)")
                                         .clicked();
+                                    let divider = |ui: &mut egui::Ui| {
+                                        let (rect, _) = ui.allocate_exact_size(
+                                            egui::vec2(1.0, 14.0),
+                                            egui::Sense::hover(),
+                                        );
+                                        ui.painter().vline(
+                                            rect.center().x,
+                                            rect.y_range(),
+                                            egui::Stroke::new(1.0, palette.hairline),
+                                        );
+                                    };
+                                    divider(ui);
                                     actions.zoom_reset |= ui
                                         .add(
                                             egui::Button::new(
@@ -1393,6 +1463,7 @@ impl Tab {
                                         )
                                         .on_hover_text("Reset page zoom (Cmd/Ctrl+0)")
                                         .clicked();
+                                    divider(ui);
                                     actions.zoom_in |= ui
                                         .add(
                                             IconButton::icon_only(Icon::Plus, "Zoom in")
@@ -1404,7 +1475,12 @@ impl Tab {
                                 });
                             if let Some(loaded) = &self.loaded {
                                 if ui
-                                    .add(IconButton::new(Icon::Search, "Find").small().quiet())
+                                    .add(
+                                        IconButton::new(Icon::Search, "Find")
+                                            .small()
+                                            .corner_radius(12)
+                                            .quiet(),
+                                    )
                                     .on_hover_text("Find in page (Cmd/Ctrl+F)")
                                     .clicked()
                                 {
@@ -1424,6 +1500,7 @@ impl Tab {
                                                 },
                                             )
                                             .small()
+                                            .corner_radius(12)
                                             .quiet(),
                                         )
                                         .on_hover_text(SCRIPT_TOGGLE_HINT)
@@ -1550,42 +1627,48 @@ impl Tab {
 
     fn error_banner(&self, ui: &mut egui::Ui, palette: Palette, actions: &mut TabActions) {
         if let Some(error) = &self.error {
-            egui::Frame::new()
-                .fill(palette.error_bg)
-                .stroke(egui::Stroke::new(1.0, palette.error.gamma_multiply(0.35)))
-                .corner_radius(12)
-                .inner_margin(16)
-                .outer_margin(12)
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal_top(|ui| {
-                        let (rect, _) =
-                            ui.allocate_exact_size(egui::Vec2::splat(24.0), egui::Sense::hover());
-                        Icon::Warning.paint(ui.painter(), rect, palette.error);
-                        ui.add_space(4.0);
-                        ui.vertical(|ui| {
-                            ui.visuals_mut().override_text_color = Some(palette.error);
-                            ui.label(
-                                RichText::new(if self.crashed {
-                                    "This tab stopped"
-                                } else {
-                                    "Could not open this page"
-                                })
-                                .size(16.0)
-                                .variations([("wght", 650.0)]),
-                            );
-                            ui.label(error);
+            egui::Frame::new().outer_margin(12).show(ui, |ui| {
+                glass::tinted_capsule(
+                    ui,
+                    egui::Margin::same(14),
+                    22,
+                    &palette,
+                    palette.error_bg.gamma_multiply(0.92),
+                    |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal_top(|ui| {
+                            let (rect, _) = ui
+                                .allocate_exact_size(egui::Vec2::splat(24.0), egui::Sense::hover());
+                            Icon::Warning.paint(ui.painter(), rect, palette.error);
                             ui.add_space(4.0);
-                            ui.visuals_mut().override_text_color = None;
-                            if ui
-                                .add(IconButton::new(Icon::Reload, "Reload tab"))
-                                .clicked()
-                            {
-                                actions.reload = true;
-                            }
+                            ui.vertical(|ui| {
+                                ui.visuals_mut().override_text_color = Some(palette.error);
+                                ui.label(
+                                    RichText::new(if self.crashed {
+                                        "This tab stopped"
+                                    } else {
+                                        "Could not open this page"
+                                    })
+                                    .size(16.0)
+                                    .variations([("wght", 650.0)]),
+                                );
+                                ui.label(error);
+                                ui.add_space(4.0);
+                                ui.visuals_mut().override_text_color = None;
+                                if ui
+                                    .add(
+                                        IconButton::new(Icon::Reload, "Reload tab")
+                                            .corner_radius(10),
+                                    )
+                                    .clicked()
+                                {
+                                    actions.reload = true;
+                                }
+                            });
                         });
-                    });
-                });
+                    },
+                );
+            });
         }
     }
 
@@ -1945,7 +2028,7 @@ impl OliveApp {
         );
 
         let mut profile = Profile::load_default();
-        profile.data.settings.browser_theme.apply(ctx);
+        profile.data.settings.apply_theme(ctx);
         let interrupted = profile.begin_session();
         let mut app = Self {
             shared: Shared {
@@ -2039,7 +2122,7 @@ impl OliveApp {
     }
 
     fn apply_browser_theme(&mut self, ctx: &egui::Context) {
-        self.shared.profile.data.settings.browser_theme.apply(ctx);
+        self.shared.profile.data.settings.apply_theme(ctx);
         // Both active and hidden views retain galleys referencing the old font atlas.
         // Keep document state and scroll IDs; only the text needs laying out again.
         for tab in &mut self.tabs {
@@ -2054,7 +2137,7 @@ impl OliveApp {
         if self.recovery.is_none() {
             return;
         }
-        let palette = self.shared.profile.data.settings.browser_theme.palette();
+        let palette = self.shared.profile.data.settings.palette();
         let mut restore = false;
         let mut discard = false;
         egui::Panel::top("session-recovery")
@@ -2067,34 +2150,46 @@ impl OliveApp {
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
-                    egui::Frame::new()
-                        .fill(palette.warning_bg.gamma_multiply(0.92))
-                        .stroke(egui::Stroke::new(1.0, palette.warning.gamma_multiply(0.3)))
-                        .corner_radius(18)
-                        .inner_margin(egui::Margin::symmetric(14, 10))
-                        .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    let (rect, _) =
-                        ui.allocate_exact_size(egui::Vec2::splat(20.0), egui::Sense::hover());
-                    Icon::History.paint(ui.painter(), rect, palette.warning);
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.label(
-                            RichText::new(
-                                "Olive did not close normally. Restore your saved tabs or start fresh.",
-                            )
-                            .strong(),
-                        );
-                        ui.small("Restored pages start with JavaScript disabled. Background tabs load when selected.");
-                    });
-                    restore = ui
-                        .add(IconButton::new(Icon::Reload, "Restore tabs").primary())
-                        .clicked();
-                    discard = ui
-                        .add(IconButton::new(Icon::Leaf, "Start fresh").quiet())
-                        .clicked();
-                });
-                        });
+                    glass::tinted_capsule(
+                        ui,
+                        egui::Margin::symmetric(14, 10),
+                        20,
+                        &palette,
+                        palette.warning_bg.gamma_multiply(0.92),
+                        |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                let (rect, _) = ui.allocate_exact_size(
+                                    egui::Vec2::splat(20.0),
+                                    egui::Sense::hover(),
+                                );
+                                Icon::History.paint(ui.painter(), rect, palette.warning);
+                                ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 2.0;
+                                    ui.label(
+                                        RichText::new(
+                                            "Olive did not close normally. Restore your saved tabs or start fresh.",
+                                        )
+                                        .strong(),
+                                    );
+                                    ui.small("Restored pages start with JavaScript disabled. Background tabs load when selected.");
+                                });
+                                restore = ui
+                                    .add(
+                                        IconButton::new(Icon::Reload, "Restore tabs")
+                                            .corner_radius(10)
+                                            .primary(),
+                                    )
+                                    .clicked();
+                                discard = ui
+                                    .add(
+                                        IconButton::new(Icon::Leaf, "Start fresh")
+                                            .corner_radius(10)
+                                            .quiet(),
+                                    )
+                                    .clicked();
+                            });
+                        },
+                    );
                 });
             });
         if restore {
@@ -2152,22 +2247,31 @@ impl OliveApp {
 
     fn tab_bar(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let palette = self.shared.profile.data.settings.browser_theme.palette();
+        let palette = self.shared.profile.data.settings.palette();
         let mut selected = None;
         let mut close = None;
         let mut add = false;
+        let left_margin = macos_traffic_light_inset(&ctx).max(12);
         // Tabs float on the backdrop; the active one is the brightest glass.
         egui::Panel::top("tabs")
             .exact_size(50.0)
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
-                left: 12,
-                right: 10,
+                left: left_margin,
+                right: 12,
                 top: 4,
                 bottom: 0,
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
+                    let drag = ui.interact(
+                        ui.max_rect(),
+                        egui::Id::unique("tab-bar-drag"),
+                        egui::Sense::drag(),
+                    );
+                    if drag.drag_started() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                    }
                     ui.horizontal_centered(|ui| {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         ui.add(
@@ -2176,7 +2280,15 @@ impl OliveApp {
                         )
                         .on_hover_text("Olive Browser");
                         ui.add_space(6.0);
-                        let width = (ui.available_width() - 44.0).max(100.0);
+                        let width = (ui.available_width() - 48.0).max(100.0);
+                        let hovered_tab: Option<usize> =
+                            self.tabs.iter().enumerate().find_map(|(i, tab)| {
+                                ctx.data(|d| {
+                                    d.get_temp::<bool>(egui::Id::unique(("tab-hover", tab.id)))
+                                })
+                                .filter(|&h| h)
+                                .map(|_| i)
+                            });
                         egui::ScrollArea::horizontal()
                             .id_salt("tab-strip")
                             .max_width(width)
@@ -2184,12 +2296,28 @@ impl OliveApp {
                             .show(ui, |ui| {
                                 // Room for the panes' shadows inside the strip's clip.
                                 egui::Frame::new()
-                                    .inner_margin(egui::Margin::symmetric(4, 6))
+                                    .inner_margin(egui::Margin::symmetric(4, 5))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 4.0;
                                             for (index, tab) in self.tabs.iter().enumerate() {
                                                 let active = index == self.active;
+                                                let show_divider = index > 0
+                                                    && !active
+                                                    && index - 1 != self.active
+                                                    && hovered_tab != Some(index)
+                                                    && hovered_tab != Some(index - 1);
+                                                if show_divider {
+                                                    let (div, _) = ui.allocate_exact_size(
+                                                        egui::vec2(1.0, 14.0),
+                                                        egui::Sense::hover(),
+                                                    );
+                                                    ui.painter().vline(
+                                                        div.center().x,
+                                                        div.y_range(),
+                                                        egui::Stroke::new(1.0, palette.hairline),
+                                                    );
+                                                }
                                                 let favicon = tab.favicon.clone().or_else(|| {
                                                     self.shared.favicons.get(
                                                         &ctx,
@@ -2225,16 +2353,18 @@ impl OliveApp {
                                         });
                                     });
                             });
-                        add = ui
-                            .add_enabled(
-                                self.tabs.len() < MAX_TABS,
-                                IconButton::icon_only(Icon::Plus, "New tab").quiet(),
-                            )
-                            .on_hover_text("New tab (Cmd/Ctrl+T)")
-                            .on_disabled_hover_text(format!(
-                                "Close a tab to open another ({MAX_TABS} tab limit)"
-                            ))
-                            .clicked();
+                        glass::capsule(ui, 2, 20, &palette, |ui| {
+                            add = ui
+                                .add_enabled(
+                                    self.tabs.len() < MAX_TABS,
+                                    IconButton::icon_only(Icon::Plus, "New tab").quiet(),
+                                )
+                                .on_hover_text("New tab (Cmd/Ctrl+T)")
+                                .on_disabled_hover_text(format!(
+                                    "Close a tab to open another ({MAX_TABS} tab limit)"
+                                ))
+                                .clicked();
+                        });
                     });
                 });
             });
@@ -2292,7 +2422,7 @@ fn tab_card(
                 .bare()
                 .align_start()
                 .truncate()
-                .min_size(egui::vec2(140.0, 30.0));
+                .min_size(egui::vec2(140.0, 28.0));
             let process = tab
                 .worker
                 .as_ref()
@@ -2300,7 +2430,7 @@ fn tab_card(
                 .and_then(Worker::pid)
                 .map(|pid| format!("Tab process {pid}"))
                 .unwrap_or_else(|| "New tab".into());
-            let response = ui.add_sized([176.0, 30.0], button).on_hover_text(format!(
+            let response = ui.add_sized([176.0, 28.0], button).on_hover_text(format!(
                 "{}\n{}",
                 tab.title(),
                 if busy {
@@ -2323,10 +2453,14 @@ fn tab_card(
         .inner
     });
     let rect = card.response.rect;
+    let hovered = ui.rect_contains_pointer(rect);
+    ui.ctx().data_mut(|data| {
+        data.insert_temp(egui::Id::unique(("tab-hover", tab.id)), hovered);
+    });
     if active {
-        glass::fill(ui, pane, rect, 15, palette, Pane::Prominent);
-    } else if ui.rect_contains_pointer(rect) {
-        glass::fill(ui, pane, rect, 15, palette, Pane::Regular);
+        glass::fill(ui, pane, rect, 18, palette, Pane::Prominent);
+    } else if hovered {
+        glass::fill(ui, pane, rect, 18, palette, Pane::Regular);
     }
     (card.inner, closed)
 }
@@ -2351,9 +2485,15 @@ impl eframe::App for OliveApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
     }
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_os = "macos")]
+        frame.set_traffic_lights_position(&ctx, egui::Rangef::new(0.0, 50.0), 16.0);
+        #[cfg(not(target_os = "macos"))]
+        let _ = frame;
         let previous_theme = self.shared.profile.data.settings.browser_theme;
+        let previous_tint = self.shared.profile.data.settings.glass_tint;
+        let previous_reduce = self.shared.profile.data.settings.reduce_transparency;
         if shortcut(&ctx, egui::Modifiers::NONE, egui::Key::F12) {
             self.devtools.toggle();
         }
@@ -2395,7 +2535,7 @@ impl eframe::App for OliveApp {
             }
         }
         ui.spacing_mut().item_spacing.y = 0.0;
-        let palette = self.shared.profile.data.settings.browser_theme.palette();
+        let palette = self.shared.profile.data.settings.palette();
         let window = ctx.content_rect();
         glass::backdrop(ui.painter(), window, &palette);
         // The page fills the window; the frame floats above it in two bands,
@@ -2410,8 +2550,8 @@ impl eframe::App for OliveApp {
                 .add(egui::Shape::Noop),
         ];
         self.shared.page_view.set(None);
-        self.recovery_bar(ui);
         self.tab_bar(ui);
+        self.recovery_bar(ui);
         if let Some(location) = self.tabs[self.active].deferred.take() {
             let scripting = self.tabs[self.active].restored_scripting(&self.shared);
             self.tabs[self.active].open_with_scripts(
@@ -2452,6 +2592,11 @@ impl eframe::App for OliveApp {
         );
         if self.shared.profile.data.settings.browser_theme != previous_theme {
             self.apply_browser_theme(&ctx);
+        } else if (self.shared.profile.data.settings.glass_tint - previous_tint).abs()
+            > f32::EPSILON
+            || self.shared.profile.data.settings.reduce_transparency != previous_reduce
+        {
+            self.shared.profile.data.settings.apply_theme(&ctx);
         }
         self.checkpoint();
         let title: String = self.tabs[self.active].title().chars().take(200).collect();
@@ -2792,7 +2937,7 @@ mod tests {
                     ..Default::default()
                 },
                 |ui| {
-                    app.focus_toolbar(ui, false);
+                    app.focus_toolbar(ui, false, &_shared.profile.data.settings);
                     assert!(ui.available_height() >= 200.0);
                 },
             );
@@ -3455,5 +3600,27 @@ mod tests {
             "original"
         );
         assert_eq!(shared.browsing_history.entries()[0].visits, 1);
+    }
+
+    #[test]
+    fn settings_exposes_glass_style_and_reduce_transparency_controls() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let (mut tab, mut shared) = app_for_test(
+            &ctx,
+            prepare_page(remote_source("https://example.com/story")).unwrap(),
+        );
+        shared.daily_windows.settings = true;
+        shared.profile.data.settings.apply_theme(&ctx);
+        chrome_frame(&ctx, &mut tab, &mut shared, 800.0, vec![]);
+        let output = chrome_frame(&ctx, &mut tab, &mut shared, 800.0, vec![]);
+        let reduce = control_rect(&output, "Reduce transparency");
+        assert!(!shared.profile.data.settings.reduce_transparency);
+        click_chrome(&ctx, &mut tab, &mut shared, 800.0, reduce.center());
+        assert!(shared.profile.data.settings.reduce_transparency);
+        shared.profile.data.settings.apply_theme(&ctx);
+        let palette = shared.profile.data.settings.palette();
+        assert_eq!(palette.glass, palette.chrome);
+        assert_eq!(palette.window_fill, palette.surface);
     }
 }

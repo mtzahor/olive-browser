@@ -28,12 +28,18 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
+    let viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1000.0, 760.0])
+        .with_min_inner_size([480.0, 360.0])
+        .with_icon(icon::data())
+        .with_drag_and_drop(true);
+    #[cfg(target_os = "macos")]
+    let viewport = viewport
+        .with_fullsize_content_view(true)
+        .with_titlebar_shown(false)
+        .with_title_shown(false);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1000.0, 760.0])
-            .with_min_inner_size([480.0, 360.0])
-            .with_icon(icon::data())
-            .with_drag_and_drop(true),
+        viewport,
         renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
