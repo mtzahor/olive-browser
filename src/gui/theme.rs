@@ -378,10 +378,7 @@ impl Theme {
         v.extreme_bg_color = p.canvas;
         v.text_edit_bg_color = Some(p.well);
         v.faint_bg_color = p.chrome;
-        v.text_styles.insert(
-            egui::TextStyle::Monospace,
-            egui::FontId::monospace(14.0),
-        );
+        v.code.bg_color = p.chrome;
         v.hyperlink_color = p.accent;
         v.selection.bg_fill = p.selection;
         v.selection.stroke = Stroke::new(1.0, p.accent);

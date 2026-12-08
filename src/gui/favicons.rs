@@ -148,8 +148,8 @@ fn encode(image: &ColorImage) -> Option<Vec<u8>> {
     image::codecs::png::PngEncoder::new(&mut png)
         .write_image(
             &pixels,
-            image.size()[0] as u32,
-            image.size()[1] as u32,
+            image.resolution()[0] as u32,
+            image.resolution()[1] as u32,
             image::ExtendedColorType::Rgba8,
         )
         .ok()?;
@@ -199,7 +199,7 @@ mod tests {
             ..Default::default()
         };
         let texture = restarted.get(&ctx, "https://www.example.com/").unwrap();
-        assert_eq!(texture.resolution(), [16.0, 16.0]);
+        assert_eq!(texture.resolution(), [16, 16]);
 
         restarted.prune(["https://elsewhere.org/"]);
         let mut pruned = Favicons {

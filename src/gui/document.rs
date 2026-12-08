@@ -484,7 +484,7 @@ fn decode_image(bytes: &[u8]) -> Result<(std::sync::Arc<egui::ColorImage>, u64),
 /// hold several sizes; the decoder picks the largest.
 fn decode_favicon(bytes: &[u8]) -> Option<Favicon> {
     let (image, _) = decode_image(bytes).ok()?;
-    let [width, height] = image.size().map(|side| side as u32);
+    let [width, height] = image.resolution().map(|side| side as u32);
     let pixels = image
         .pixels()
         .iter()
@@ -728,7 +728,7 @@ mod tests {
             )
             .unwrap();
         let (decoded, pixels) = decode_image(&gif).unwrap();
-        assert_eq!((decoded.size(), pixels), ([3, 2], 6));
+        assert_eq!((decoded.resolution(), pixels), ([3, 2], 6));
         assert_eq!(decoded.pixels()[0], egui::Color32::BLUE);
 
         // An icon file holding a 64-pixel icon becomes a 32-pixel site icon.
@@ -742,7 +742,7 @@ mod tests {
             )
             .unwrap();
         let icon = decode_favicon(&ico).unwrap();
-        assert_eq!(icon.0.size(), [FAVICON_PIXELS as usize; 2]);
+        assert_eq!(icon.0.resolution(), [FAVICON_PIXELS as usize; 2]);
         assert_eq!(icon.0.pixels()[0], egui::Color32::RED);
         // Small and wide icons keep their size and shape.
         let mut wide = Vec::new();
@@ -754,7 +754,7 @@ mod tests {
                 image::ExtendedColorType::Rgba8,
             )
             .unwrap();
-        assert_eq!(decode_favicon(&wide).unwrap().0.size(), [16, 8]);
+        assert_eq!(decode_favicon(&wide).unwrap().0.resolution(), [16, 8]);
         assert!(decode_favicon(b"<svg/>").is_none());
     }
     #[test]
@@ -766,7 +766,7 @@ mod tests {
             .unwrap();
         let (decoded, pixels) = decode_image(&encoded).unwrap();
         assert_eq!(pixels, 2);
-        assert_eq!(decoded.size(), [2, 1]);
+        assert_eq!(decoded.resolution(), [2, 1]);
         assert_eq!(decoded.pixels()[0], egui::Color32::RED);
         assert_eq!(
             decoded.pixels()[1],
@@ -784,7 +784,7 @@ mod tests {
         let encoded = include_bytes!("../../tests/fixtures/images/red-2x1.jpg");
         let (decoded, pixels) = decode_image(encoded).unwrap();
         assert_eq!(pixels, 2);
-        assert_eq!(decoded.size(), [2, 1]);
+        assert_eq!(decoded.resolution(), [2, 1]);
         for pixel in decoded.pixels() {
             let [r, g, b, a] = pixel.to_array();
             // JPEG is lossy, so allow small rounding differences in the red pixels.
@@ -808,7 +808,7 @@ mod tests {
     fn decodes_png_images_with_bounded_dimensions() {
         let (image, pixels) =
             decode_image(include_bytes!("../../assets/olive-browser.png")).unwrap();
-        assert_eq!(image.size(), [1024, 1024]);
+        assert_eq!(image.resolution(), [1024, 1024]);
         assert_eq!(pixels, 1024 * 1024);
         assert!(decode_image(b"not an image").is_err());
     }

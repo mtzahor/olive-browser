@@ -1272,7 +1272,7 @@ pub mod wire_image {
     }
 
     pub(super) fn write_picture(buffer: &mut BoundedBuffer, image: &ColorImage) -> io::Result<()> {
-        let [width, height] = image.size();
+        let [width, height] = image.resolution();
         buffer.reserve(8 + image.pixels().len() * 4)?;
         buffer.write_all(&(width as u32).to_le_bytes())?;
         buffer.write_all(&(height as u32).to_le_bytes())?;

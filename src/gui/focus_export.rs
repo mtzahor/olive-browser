@@ -301,8 +301,8 @@ pub fn embed_pictures<'a>(
             image::ImageEncoder::write_image(
                 image::codecs::png::PngEncoder::new(&mut png),
                 &rgba,
-                image.size()[0] as u32,
-                image.size()[1] as u32,
+                image.resolution()[0] as u32,
+                image.resolution()[1] as u32,
                 image::ExtendedColorType::Rgba8,
             )
             .map_err(|error| error.to_string())?;
