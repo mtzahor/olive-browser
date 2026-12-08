@@ -173,7 +173,7 @@ fn export_with_limit(
                     .get(&id)
                     .filter(|asset| element.attribute("src") == Some(asset.reference.as_str()))
                 {
-                    image_pixels = image_pixels.saturating_add(asset.image.pixels.len());
+                    image_pixels = image_pixels.saturating_add(asset.image.pixels().len());
                     if image_pixels > 8 * 1024 * 1024 {
                         return Err(io::Error::other(
                             "Focus export exceeds the image work limit",
@@ -290,8 +290,8 @@ pub fn embed_pictures<'a>(
         out.write_all(before.as_bytes())
             .map_err(|error| error.to_string())?;
         if let Some(image) = node.and_then(&picture) {
-            let mut rgba = Vec::with_capacity(image.pixels.len() * 4);
-            for pixel in &image.pixels {
+            let mut rgba = Vec::with_capacity(image.pixels().len() * 4);
+            for pixel in image.pixels() {
                 rgba.extend_from_slice(&pixel.to_srgba_unmultiplied());
             }
             let mut png = BoundedBytes {
@@ -301,8 +301,8 @@ pub fn embed_pictures<'a>(
             image::ImageEncoder::write_image(
                 image::codecs::png::PngEncoder::new(&mut png),
                 &rgba,
-                image.size[0] as u32,
-                image.size[1] as u32,
+                image.size()[0] as u32,
+                image.size()[1] as u32,
                 image::ExtendedColorType::Rgba8,
             )
             .map_err(|error| error.to_string())?;

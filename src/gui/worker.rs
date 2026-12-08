@@ -1272,17 +1272,17 @@ pub mod wire_image {
     }
 
     pub(super) fn write_picture(buffer: &mut BoundedBuffer, image: &ColorImage) -> io::Result<()> {
-        let [width, height] = image.size;
-        buffer.reserve(8 + image.pixels.len() * 4)?;
+        let [width, height] = image.size();
+        buffer.reserve(8 + image.pixels().len() * 4)?;
         buffer.write_all(&(width as u32).to_le_bytes())?;
         buffer.write_all(&(height as u32).to_le_bytes())?;
         let start = buffer.bytes.len();
-        buffer.bytes.resize(start + image.pixels.len() * 4, 0);
+        buffer.bytes.resize(start + image.pixels().len() * 4, 0);
         for (bytes, pixel) in buffer.bytes[start..]
             .as_chunks_mut::<4>()
             .0
             .iter_mut()
-            .zip(&image.pixels)
+            .zip(image.pixels())
         {
             bytes.copy_from_slice(&pixel.to_array());
         }
