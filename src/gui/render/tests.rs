@@ -541,7 +541,7 @@ fn renders_predecoded_images_with_intrinsic_and_html_dimensions() {
     );
     assert!(!page.is_empty());
     assert_eq!(page.images.len(), 1);
-    assert_eq!(page.images[0].image.size, [4, 2]);
+    assert_eq!(page.images[0].image.resolution(), [4, 2]);
     assert!(
         page.commands
             .iter()

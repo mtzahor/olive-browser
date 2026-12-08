@@ -50,7 +50,10 @@ pub(super) fn image_placement(
     let (inset_left, inset_right) = parent.float_insets(parent.cursor);
     let room = (parent.width - inset_left - inset_right).max(1.0);
     let available = (room - margin[1] - margin[3] - horizontal_sides).max(1.0);
-    let intrinsic = egui::vec2(image.image.size[0] as f32, image.image.size[1] as f32);
+    let intrinsic = egui::vec2(
+        image.image.resolution()[0] as f32,
+        image.image.resolution()[1] as f32,
+    );
     let width_value = if style.width == Length::Auto {
         image.html_width
     } else {
@@ -598,7 +601,9 @@ pub(super) fn content_widths(
             }
             Command::Image(index) if !skip => {
                 let image = &images[index];
-                let natural = image.html_width.unwrap_or(image.image.size[0] as f32);
+                let natural = image
+                    .html_width
+                    .unwrap_or(image.image.resolution()[0] as f32);
                 stack.last_mut().unwrap().add(natural, natural, false);
             }
             Command::Control(_, _) if !skip => stack.last_mut().unwrap().add(120.0, 120.0, false),
