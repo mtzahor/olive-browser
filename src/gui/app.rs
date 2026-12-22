@@ -1098,7 +1098,13 @@ impl Tab {
                                         ] {
                                             state.bg_stroke = egui::Stroke::NONE;
                                         }
-                                        visuals.selection.stroke = egui::Stroke::NONE;
+                                        // Keep the selection mark visible against the clear
+                                        // field, and use the theme's contrasting ink color.
+                                        visuals.selection.bg_fill = palette.selection;
+                                        visuals.selection.stroke = egui::Stroke::new(
+                                            1.0,
+                                            palette.accent,
+                                        );
                                         egui::TextEdit::singleline(&mut self.address)
                                             .id(egui::Id::unique(("address", self.id)))
                                             .hint_text("Enter a URL or file path")
