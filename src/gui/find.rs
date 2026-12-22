@@ -34,7 +34,7 @@ impl FindBar {
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
-                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 22, &palette, |ui| {
+                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 12, &palette, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
                             let response = ui_icons::search_field(

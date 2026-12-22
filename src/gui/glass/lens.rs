@@ -245,7 +245,7 @@ void main() {
         rounded_box(p + dx - center, half_size, u_radii) - rounded_box(p - dx - center, half_size, u_radii),
         rounded_box(p + dy - center, half_size, u_radii) - rounded_box(p - dy - center, half_size, u_radii));
     normal /= max(length(normal), 0.0001);
-    float bevel = max(min(min(half_size.x, half_size.y), 3.2 * u_refraction), 1.0);
+    float bevel = max(min(min(half_size.x, half_size.y), 2.0 * u_refraction), 1.0);
     float rim = smoothstep(0.0, 1.0, clamp(1.0 + d / bevel, 0.0, 1.0));
     vec2 q = p + normal * u_refraction * rim * rim;
     float lod = log2(max(u_blur * 0.25, 1.0));

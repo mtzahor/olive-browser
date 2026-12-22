@@ -350,10 +350,9 @@ impl<'a> IconButton<'a> {
 
     pub fn icon_only(icon: Icon, label: &str) -> Self {
         Self {
-            // Round, like drops of glass.
             button: Button::new(Self::atom())
-                .min_size(Vec2::splat(36.0))
-                .corner_radius(18),
+                .min_size(Vec2::splat(30.0))
+                .corner_radius(8),
             icon_only: true,
             ..Self::new(icon, label)
         }
@@ -406,7 +405,7 @@ impl<'a> IconButton<'a> {
     }
 
     pub fn pill(self) -> Self {
-        self.corner_radius(18)
+        self.corner_radius(8)
     }
 
     pub fn warning(mut self, warning: bool) -> Self {
@@ -442,7 +441,7 @@ impl<'a> IconButton<'a> {
     pub fn small(mut self) -> Self {
         self.button = self.button.small();
         if self.icon_only {
-            self.button = self.button.min_size(Vec2::splat(24.0)).corner_radius(12);
+            self.button = self.button.min_size(Vec2::splat(24.0)).corner_radius(8);
         }
         self
     }
@@ -484,7 +483,15 @@ impl Widget for IconButton<'_> {
                 })
                 .inner;
         }
-        let output = self.button.atom_ui(ui);
+        let output = if self.icon_only {
+            ui.scope(|ui| {
+                ui.spacing_mut().button_padding = Vec2::ZERO;
+                self.button.atom_ui(ui)
+            })
+            .inner
+        } else {
+            self.button.atom_ui(ui)
+        };
         if let Some(rect) = output.rect(IdSalt::new(Self::ICON_ID)) {
             let color = self.color.unwrap_or_else(|| {
                 ui.style()
@@ -556,14 +563,14 @@ pub fn menu(ui: &mut Ui, icon: Icon, label: &str, content: impl FnOnce(&mut Ui))
     let response = ui.add(
         IconButton::new(icon, label)
             .small()
-            .corner_radius(12)
+            .corner_radius(8)
             .quiet(),
     );
     let palette = crate::gui::theme::Theme::active_palette(ui);
     egui::Popup::menu(&response)
         .frame(egui::Frame::NONE)
         .show(|ui| {
-            crate::gui::glass::overlay_capsule(ui, egui::Margin::same(8), 18, &palette, |ui| {
+            crate::gui::glass::overlay_capsule(ui, egui::Margin::same(8), 14, &palette, |ui| {
                 content(ui);
             });
         });
@@ -575,9 +582,9 @@ pub fn search_field(ui: &mut Ui, edit: egui::TextEdit<'_>) -> Response {
     let palette = crate::gui::theme::Theme::active_palette(ui);
     let output = ui
         .scope(|ui| {
-            crate::gui::theme::Theme::round_fields(ui.visuals_mut(), 18);
+            crate::gui::theme::Theme::round_fields(ui.visuals_mut(), 9);
             edit.prefix(Atom::custom(IdSalt::new(ICON), Vec2::splat(16.0)))
-                .margin(egui::vec2(10.0, 6.0))
+                .margin(egui::vec2(10.0, 5.0))
                 .show(ui)
         })
         .inner;

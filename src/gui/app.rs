@@ -142,7 +142,7 @@ impl Tab {
             .palette_with(settings.glass_tint, settings.reduce_transparency);
         let left_margin = 12;
         egui::Panel::top("focus_toolbar")
-            .exact_size(60.0)
+            .exact_size(52.0)
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
                 left: left_margin,
@@ -160,8 +160,8 @@ impl Tab {
                     if drag.drag_started() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
-                    ui.spacing_mut().button_padding = egui::vec2(10.0, 8.0);
-                    glass::capsule(ui, egui::Margin::symmetric(6, 4), CAPSULE, &palette, |ui| {
+                    ui.spacing_mut().button_padding = egui::vec2(8.0, 6.0);
+                    glass::capsule(ui, egui::Margin::symmetric(6, 3), CAPSULE, &palette, |ui| {
                         ui.horizontal(|ui| {
                             if ui
                                 .add(IconButton::new(Icon::Back, "Exit Focus").pill())
@@ -254,11 +254,11 @@ impl Tab {
                 }))
                 .show(ui, |ui| {
                     glass::in_band(ui, Band::Top, |ui| {
-                        glass::capsule(ui, egui::Margin::symmetric(12, 6), 20, &palette, |ui| {
-                            Theme::round_fields(ui.visuals_mut(), 14);
+                        glass::capsule(ui, egui::Margin::symmetric(12, 6), 12, &palette, |ui| {
+                            Theme::round_fields(ui.visuals_mut(), 9);
                             ui.horizontal_wrapped(|ui| {
                                 ui.spacing_mut().item_spacing.y = 8.0;
-                                ui.spacing_mut().button_padding = egui::vec2(12.0, 8.0);
+                                ui.spacing_mut().button_padding = egui::vec2(10.0, 6.0);
                                 ui.add(
                                     egui::Slider::new(
                                         &mut self.focus_settings.font_size,
@@ -716,12 +716,12 @@ impl Tab {
 }
 
 /// The width of an icon-only toolbar button.
-const ICON_BUTTON: f32 = 36.0;
+const ICON_BUTTON: f32 = 30.0;
 /// Space between a toolbar capsule's edge and its controls, and between capsules.
-const GROUP_PAD: i8 = 4;
+const GROUP_PAD: i8 = 3;
 const GROUP_GAP: f32 = 8.0;
-/// The corner radius of toolbar capsules: half their height.
-const CAPSULE: u8 = 22;
+/// The corner radius of toolbar capsules, concentric with inner controls.
+const CAPSULE: u8 = 11;
 const SITE_ICON: &str = "site-icon";
 
 /// How the current page was reached, for the address field and status bar.
@@ -1007,19 +1007,19 @@ impl Tab {
         // Three glass capsules float above the page: navigation, the address,
         // and the page and browser actions.
         egui::Panel::top("toolbar")
-            .exact_size(56.0)
+            .exact_size(48.0)
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
                 left: 12,
                 right: 12,
                 top: 4,
-                bottom: 6,
+                bottom: 8,
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Top, |ui| {
                     ui.horizontal_centered(|ui| {
                         ui.spacing_mut().item_spacing.x = GROUP_GAP;
-                        ui.spacing_mut().button_padding = egui::vec2(8.0, 8.0);
+                        ui.spacing_mut().button_padding = egui::vec2(8.0, 6.0);
                         let compact = ui.available_width() < 800.0;
                         glass::capsule(ui, GROUP_PAD, CAPSULE, &palette, |ui| {
                             ui.horizontal(|ui| {
@@ -1068,24 +1068,28 @@ impl Tab {
                             2.0 * ui.spacing().button_padding.x + 18.0 + 7.0 + label.size().x
                         };
                         let pad = 2.0 * f32::from(GROUP_PAD);
+                        let text_edit_chrome = 20.0 + 16.0 + ui.spacing().icon_spacing;
                         let trailing = pad
+                            + text_edit_chrome
                             + 4.0
                             + ICON_BUTTON
                             + GROUP_GAP
                             + pad
                             + 3.0 * ICON_BUTTON
-                            + focus_width;
+                            + focus_width
+                            + 4.0;
                         let address_width = (ui.available_width() - trailing).max(60.0);
                         let site = self.site();
+                        let mut address_focused = false;
                         address_pane = glass::capsule(ui, GROUP_PAD, CAPSULE, &palette, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
                                 let mut output = ui
                                     .scope(|ui| {
                                         // The field is clear glass inside its capsule;
-                                        // focus draws a leaf-green ring.
+                                        // focus highlights the outer capsule cleanly.
                                         let visuals = ui.visuals_mut();
-                                        Theme::round_fields(visuals, 18);
+                                        Theme::round_fields(visuals, 8);
                                         visuals.text_edit_bg_color =
                                             Some(egui::Color32::TRANSPARENT);
                                         for state in [
@@ -1094,7 +1098,7 @@ impl Tab {
                                         ] {
                                             state.bg_stroke = egui::Stroke::NONE;
                                         }
-                                        visuals.selection.stroke.width = 2.0;
+                                        visuals.selection.stroke = egui::Stroke::NONE;
                                         egui::TextEdit::singleline(&mut self.address)
                                             .id(egui::Id::unique(("address", self.id)))
                                             .hint_text("Enter a URL or file path")
@@ -1104,10 +1108,11 @@ impl Tab {
                                                 egui::Vec2::splat(16.0),
                                             ))
                                             .desired_width(address_width)
-                                            .margin(egui::vec2(12.0, 9.0))
+                                            .margin(egui::vec2(10.0, 6.0))
                                             .show(ui)
                                     })
                                     .inner;
+                                address_focused = output.response.has_focus();
                                 if let Some(rect) =
                                     output.response.rect(egui::IdSalt::new(SITE_ICON))
                                 {
@@ -1141,6 +1146,14 @@ impl Tab {
                         })
                         .response
                         .rect;
+                        if address_focused {
+                            ui.painter().add(egui::epaint::RectShape::stroke(
+                                address_pane,
+                                CAPSULE,
+                                egui::Stroke::new(1.5, palette.accent),
+                                egui::StrokeKind::Inside,
+                            ));
+                        }
                         glass::capsule(ui, GROUP_PAD, CAPSULE, &palette, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -1230,12 +1243,10 @@ impl Tab {
             let width = track.width() * 0.35;
             let left = track.left() - width + phase * (track.width() + width);
             let bar = egui::Rect::from_min_max(
-                egui::pos2(left.max(track.left()), track.bottom() - 3.5),
-                egui::pos2((left + width).min(track.right()), track.bottom() - 1.0),
+                egui::pos2(left.max(track.left()), track.bottom() - 2.5),
+                egui::pos2((left + width).min(track.right()), track.bottom() - 0.5),
             );
-            ui.painter()
-                .rect_filled(bar.expand(1.0), 2, palette.accent.gamma_multiply(0.28));
-            ui.painter().rect_filled(bar, 1.5, palette.accent);
+            ui.painter().rect_filled(bar, 1.0, palette.accent);
             ui.ctx().request_repaint();
         }
     }
@@ -1253,7 +1264,7 @@ impl Tab {
                 .format_shortcut(&egui::KeyboardShortcut::new(modifiers, key))
         };
         egui::Popup::menu(menu).frame(egui::Frame::NONE).show(|ui| {
-            glass::overlay_capsule(ui, egui::Margin::same(8), 18, &palette, |ui| {
+            glass::overlay_capsule(ui, egui::Margin::same(8), 14, &palette, |ui| {
                 ui.set_min_width(250.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.spacing_mut().button_padding = egui::vec2(8.0, 6.0);
@@ -1267,7 +1278,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::Folder, "Open HTML…")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet()
                             .shortcut(keys(egui::Modifiers::COMMAND, egui::Key::O)),
                     )
@@ -1279,7 +1290,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::History, "History")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet()
                             .warning(shared.browsing_history.error().is_some())
                             .shortcut(keys(
@@ -1295,7 +1306,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::Bookmark, "Bookmarks")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet(),
                     )
                     .clicked()
@@ -1306,7 +1317,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::Download, "Downloads")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet(),
                     )
                     .clicked()
@@ -1318,7 +1329,7 @@ impl Tab {
                     .add_enabled(
                         self.loaded.is_some(),
                         IconButton::new(Icon::Page, "Save page…")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet(),
                     )
                     .clicked()
@@ -1330,7 +1341,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::Settings, "Settings")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet(),
                     )
                     .clicked()
@@ -1341,7 +1352,7 @@ impl Tab {
                 if ui
                     .add(
                         IconButton::new(Icon::Code, "Developer tools")
-                            .corner_radius(10)
+                            .corner_radius(8)
                             .quiet()
                             .shortcut(keys(egui::Modifiers::NONE, egui::Key::F12)),
                     )
@@ -1378,7 +1389,7 @@ impl Tab {
             }))
             .show(ui, |ui| {
                 glass::in_band(ui, Band::Bottom, |ui| {
-                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 16, &palette, |ui| {
+                    glass::capsule(ui, egui::Margin::symmetric(6, 4), 12, &palette, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                             ui.spacing_mut().button_padding = egui::vec2(6.0, 3.0);
@@ -1403,7 +1414,7 @@ impl Tab {
                             };
                             let chip = egui::Frame::new()
                                 .fill(fill)
-                                .corner_radius(12)
+                                .corner_radius(8)
                                 .inner_margin(egui::Margin::symmetric(8, 3))
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 5.0;
@@ -1430,7 +1441,7 @@ impl Tab {
                             egui::Frame::new()
                                 .fill(palette.well)
                                 .stroke(egui::Stroke::new(1.0, palette.hairline))
-                                .corner_radius(12)
+                                .corner_radius(8)
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 0.0;
                                     actions.zoom_out |= ui
@@ -1478,7 +1489,7 @@ impl Tab {
                                     .add(
                                         IconButton::new(Icon::Search, "Find")
                                             .small()
-                                            .corner_radius(12)
+                                            .corner_radius(8)
                                             .quiet(),
                                     )
                                     .on_hover_text("Find in page (Cmd/Ctrl+F)")
@@ -1500,7 +1511,7 @@ impl Tab {
                                                 },
                                             )
                                             .small()
-                                            .corner_radius(12)
+                                            .corner_radius(8)
                                             .quiet(),
                                         )
                                         .on_hover_text(SCRIPT_TOGGLE_HINT)
@@ -1631,7 +1642,7 @@ impl Tab {
                 glass::tinted_capsule(
                     ui,
                     egui::Margin::same(14),
-                    22,
+                    12,
                     &palette,
                     palette.error_bg.gamma_multiply(0.92),
                     |ui| {
@@ -2153,7 +2164,7 @@ impl OliveApp {
                     glass::tinted_capsule(
                         ui,
                         egui::Margin::symmetric(14, 10),
-                        20,
+                        12,
                         &palette,
                         palette.warning_bg.gamma_multiply(0.92),
                         |ui| {
@@ -2254,12 +2265,12 @@ impl OliveApp {
         let left_margin = macos_traffic_light_inset(&ctx).max(12);
         // Tabs float on the backdrop; the active one is the brightest glass.
         egui::Panel::top("tabs")
-            .exact_size(50.0)
+            .exact_size(44.0)
             .show_separator_line(false)
             .frame(egui::Frame::new().inner_margin(egui::Margin {
                 left: left_margin,
                 right: 12,
-                top: 4,
+                top: 0,
                 bottom: 0,
             }))
             .show(ui, |ui| {
@@ -2276,11 +2287,12 @@ impl OliveApp {
                         ui.spacing_mut().item_spacing.x = 4.0;
                         ui.add(
                             egui::Image::new(&self.shared.icon)
-                                .fit_to_exact_size(egui::vec2(24.0, 24.0)),
+                                .fit_to_exact_size(egui::vec2(20.0, 20.0))
+                                .corner_radius(5),
                         )
                         .on_hover_text("Olive Browser");
                         ui.add_space(6.0);
-                        let width = (ui.available_width() - 48.0).max(100.0);
+                        let width = (ui.available_width() - 40.0).max(100.0);
                         let hovered_tab: Option<usize> =
                             self.tabs.iter().enumerate().find_map(|(i, tab)| {
                                 ctx.data(|d| {
@@ -2292,11 +2304,16 @@ impl OliveApp {
                         egui::ScrollArea::horizontal()
                             .id_salt("tab-strip")
                             .max_width(width)
+                            .max_height(44.0)
+                            .min_scrolled_height(0.0)
                             .auto_shrink([false, true])
+                            .scroll_bar_visibility(
+                                egui::scroll_area::ScrollBarVisibility::AlwaysHidden,
+                            )
                             .show(ui, |ui| {
-                                // Room for the panes' shadows inside the strip's clip.
+                                // Room for the active tab's subtle shadow inside the strip's clip.
                                 egui::Frame::new()
-                                    .inner_margin(egui::Margin::symmetric(4, 5))
+                                    .inner_margin(egui::Margin::symmetric(4, 6))
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 4.0;
@@ -2353,17 +2370,26 @@ impl OliveApp {
                                         });
                                     });
                             });
-                        glass::capsule(ui, 2, 20, &palette, |ui| {
-                            add = ui
-                                .add_enabled(
-                                    self.tabs.len() < MAX_TABS,
-                                    IconButton::icon_only(Icon::Plus, "New tab").quiet(),
-                                )
-                                .on_hover_text("New tab (Cmd/Ctrl+T)")
-                                .on_disabled_hover_text(format!(
-                                    "Close a tab to open another ({MAX_TABS} tab limit)"
-                                ))
-                                .clicked();
+                        glass::capsule(ui, 2, 10, &palette, |ui| {
+                            ui.horizontal(|ui| {
+                                add = ui
+                                    .scope(|ui| {
+                                        ui.spacing_mut().interact_size.y = 28.0;
+                                        ui.add_enabled(
+                                            self.tabs.len() < MAX_TABS,
+                                            IconButton::icon_only(Icon::Plus, "New tab")
+                                                .min_size(egui::Vec2::splat(28.0))
+                                                .corner_radius(8)
+                                                .quiet(),
+                                        )
+                                        .on_hover_text("New tab (Cmd/Ctrl+T)")
+                                        .on_disabled_hover_text(format!(
+                                            "Close a tab to open another ({MAX_TABS} tab limit)"
+                                        ))
+                                        .clicked()
+                                    })
+                                    .inner;
+                            });
                         });
                     });
                 });
@@ -2393,7 +2419,7 @@ fn tab_card(
 ) -> (egui::Response, bool) {
     let mut closed = false;
     let pane = glass::reserve(ui);
-    let card = egui::Frame::new().inner_margin(4).show(ui, |ui| {
+    let card = egui::Frame::new().inner_margin(3).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let busy = tab.working();
@@ -2422,7 +2448,7 @@ fn tab_card(
                 .bare()
                 .align_start()
                 .truncate()
-                .min_size(egui::vec2(140.0, 28.0));
+                .min_size(egui::vec2(140.0, 26.0));
             let process = tab
                 .worker
                 .as_ref()
@@ -2430,7 +2456,7 @@ fn tab_card(
                 .and_then(Worker::pid)
                 .map(|pid| format!("Tab process {pid}"))
                 .unwrap_or_else(|| "New tab".into());
-            let response = ui.add_sized([176.0, 28.0], button).on_hover_text(format!(
+            let response = ui.add_sized([176.0, 26.0], button).on_hover_text(format!(
                 "{}\n{}",
                 tab.title(),
                 if busy {
@@ -2458,9 +2484,9 @@ fn tab_card(
         data.insert_temp(egui::Id::unique(("tab-hover", tab.id)), hovered);
     });
     if active {
-        glass::fill(ui, pane, rect, 18, palette, Pane::Prominent);
+        glass::fill(ui, pane, rect, CAPSULE, palette, Pane::Prominent);
     } else if hovered {
-        glass::fill(ui, pane, rect, 18, palette, Pane::Regular);
+        glass::fill(ui, pane, rect, CAPSULE, palette, Pane::Regular);
     }
     (card.inner, closed)
 }
@@ -2488,7 +2514,7 @@ impl eframe::App for OliveApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         #[cfg(target_os = "macos")]
-        frame.set_traffic_lights_position(&ctx, egui::Rangef::new(0.0, 50.0), 16.0);
+        frame.set_traffic_lights_position(&ctx, egui::Rangef::new(0.0, 44.0), 14.0);
         #[cfg(not(target_os = "macos"))]
         let _ = frame;
         let previous_theme = self.shared.profile.data.settings.browser_theme;
@@ -3389,7 +3415,7 @@ mod tests {
         // The page scrolls between the bands and paints beneath both.
         let clip = output.shapes[page].clip_rect;
         assert!(clip.top() < view.top() && clip.bottom() > view.bottom());
-        assert!(view.top() > 50.0 && view.bottom() < 600.0);
+        assert!(view.top() > 40.0 && view.bottom() < 600.0);
         assert_eq!(
             shared.bands(ctx.content_rect()),
             [
@@ -3622,5 +3648,88 @@ mod tests {
         let palette = shared.profile.data.settings.palette();
         assert_eq!(palette.glass, palette.chrome);
         assert_eq!(palette.window_fill, palette.surface);
+    }
+
+    #[test]
+    fn tab_bar_and_toolbar_fit_without_clipping_at_small_and_large_widths() {
+        for tab_count in [1usize, 9] {
+            for width in [480.0_f32, 1000.0] {
+                let ctx = egui::Context::default();
+                ctx.set_fonts(crate::gui::fonts::definitions());
+                ctx.enable_accesskit();
+                Theme::Dark.apply(&ctx);
+                let (first, shared) = app_for_test(
+                    &ctx,
+                    prepare_page(remote_source("https://example.com/first")).unwrap(),
+                );
+                let mut browser = OliveApp {
+                    shared,
+                    tabs: vec![first],
+                    active: 0,
+                    next_id: 1,
+                    focus_address: false,
+                    reveal_tab: false,
+                    recovery: None,
+                    window_title: String::new(),
+                    devtools: DevTools::default(),
+                };
+                for _ in 1..tab_count {
+                    browser.new_tab(None, &ctx);
+                }
+                browser.select(0);
+                let run = |browser: &mut OliveApp| {
+                    let mut output = ctx.run_ui(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(width, 600.0),
+                            )),
+                            ..Default::default()
+                        },
+                        |ui| {
+                            let bands = browser.shared.bands(ctx.content_rect());
+                            glass::stack_layers(&ctx, ui.layer_id(), bands);
+                            browser.tab_bar(ui);
+                            let _ = browser.tabs[browser.active].ui(
+                                ui,
+                                &mut browser.shared,
+                                false,
+                                &mut false,
+                            );
+                        },
+                    );
+                    output.textures_delta.clear();
+                    output
+                };
+                let _ = run(&mut browser);
+                let output = run(&mut browser);
+
+                let tab_panel = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(width, 44.0));
+                let toolbar_panel =
+                    egui::Rect::from_min_max(egui::pos2(0.0, 44.0), egui::pos2(width, 92.0));
+
+                let plus = control_rect(&output, "New tab");
+                assert!(
+                    tab_panel.contains_rect(plus),
+                    "New tab button clipped at width {width}, tabs {tab_count}: {plus:?}"
+                );
+                assert!(
+                    plus.top() >= 1.0 && plus.bottom() <= 43.0,
+                    "New tab button lacks vertical clearance: {plus:?}"
+                );
+                assert!(
+                    (plus.width() - plus.height()).abs() <= 0.5,
+                    "New tab button stretched vertically: {plus:?}"
+                );
+
+                for label in ["Back", "Forward", "Reload", "Go", "Browser menu"] {
+                    let rect = control_rect(&output, label);
+                    assert!(
+                        toolbar_panel.contains_rect(rect),
+                        "{label} clipped at width {width}, tabs {tab_count}: {rect:?}"
+                    );
+                }
+            }
+        }
     }
 }
