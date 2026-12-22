@@ -61,69 +61,41 @@ func stroke(_ path: CGPath, color: CGColor, width: CGFloat, cap: CGLineCap = .bu
     context.strokePath()
 }
 
-// Warm paper tile and the dark frame give the icon a strong silhouette in the dock.
-fillRounded(CGRect(x: 0, y: 0, width: 1024, height: 1024), radius: 220, color: paper)
-fillRounded(CGRect(x: 56, y: 56, width: 912, height: 912), radius: 202, color: ink)
-fillRounded(CGRect(x: 88, y: 88, width: 848, height: 848), radius: 174, color: page)
+// A quiet forest field and one oversized leaf keep the silhouette clear at dock size.
+let background = CGMutablePath()
+background.addPath(CGPath(roundedRect: CGRect(x: 0, y: 0, width: 1024, height: 1024), cornerWidth: 224, cornerHeight: 224, transform: nil))
+context.addPath(background)
+context.clip()
+let colors = [rgba(0x314534), rgba(0x14291F)] as CFArray
+let gradient = CGGradient(colorsSpace: colorSpace, colors: colors, locations: [0, 1])!
+context.drawLinearGradient(gradient, start: CGPoint(x: 130, y: 100), end: CGPoint(x: 900, y: 930), options: [])
+context.resetClip()
+stroke(CGPath(ellipseIn: CGRect(x: 124, y: 124, width: 776, height: 776), transform: nil), color: rgba(0xFFFFFF, alpha: 0.07), width: 2)
 
-// Browser chrome: a flat-bottomed green header inside the rounded page.
-let chrome = CGMutablePath()
-chrome.move(to: CGPoint(x: 88, y: 262))
-chrome.addLine(to: CGPoint(x: 88, y: 182))
-chrome.addCurve(to: CGPoint(x: 182, y: 88), control1: CGPoint(x: 88, y: 130), control2: CGPoint(x: 130, y: 88))
-chrome.addLine(to: CGPoint(x: 842, y: 88))
-chrome.addCurve(to: CGPoint(x: 936, y: 182), control1: CGPoint(x: 936, y: 130), control2: CGPoint(x: 894, y: 88))
-chrome.addLine(to: CGPoint(x: 936, y: 262))
-chrome.closeSubpath()
-context.setFillColor(olive)
-context.addPath(chrome)
-context.fillPath()
-
-for x in [160, 220, 280] {
-    fillEllipse(CGRect(x: x - 18, y: 158, width: 36, height: 36), color: chromeLight)
-}
-fillRounded(CGRect(x: 388, y: 144, width: 410, height: 64), radius: 32, color: rgba(0x809655, alpha: 0.72))
-fillEllipse(CGRect(x: 419, y: 165, width: 22, height: 22), color: rgba(0xEAF0DF))
-let address = CGMutablePath()
-address.move(to: CGPoint(x: 477, y: 176))
-address.addLine(to: CGPoint(x: 755, y: 176))
-stroke(address, color: rgba(0xEAF0DF, alpha: 0.92), width: 14, cap: .round)
-
-// Globe-like page content: a quiet discovery motif behind the leaf.
-fillEllipse(CGRect(x: 264, y: 337, width: 496, height: 496), color: paleOlive)
-stroke(CGPath(ellipseIn: CGRect(x: 264, y: 337, width: 496, height: 496), transform: nil), color: grid, width: 18)
-let globe = CGMutablePath()
-globe.move(to: CGPoint(x: 294, y: 585)); globe.addLine(to: CGPoint(x: 730, y: 585))
-globe.move(to: CGPoint(x: 512, y: 337)); globe.addCurve(to: CGPoint(x: 512, y: 833), control1: CGPoint(x: 408, y: 407), control2: CGPoint(x: 408, y: 755))
-globe.move(to: CGPoint(x: 512, y: 337)); globe.addCurve(to: CGPoint(x: 512, y: 833), control1: CGPoint(x: 616, y: 407), control2: CGPoint(x: 616, y: 755))
-globe.move(to: CGPoint(x: 333, y: 459)); globe.addCurve(to: CGPoint(x: 691, y: 459), control1: CGPoint(x: 438, y: 350), control2: CGPoint(x: 586, y: 350))
-stroke(globe, color: grid, width: 14, cap: .round)
-
-// Single leaf silhouette. Its pale midrib keeps it readable at 16–32 px.
 let leaf = CGMutablePath()
-leaf.move(to: CGPoint(x: 412, y: 742))
-leaf.addCurve(to: CGPoint(x: 447, y: 507), control1: CGPoint(x: 386, y: 664), control2: CGPoint(x: 399, y: 584))
-leaf.addCurve(to: CGPoint(x: 670, y: 364), control1: CGPoint(x: 566, y: 390), control2: CGPoint(x: 635, y: 373))
-leaf.addCurve(to: CGPoint(x: 569, y: 611), control1: CGPoint(x: 662, y: 552), control2: CGPoint(x: 628, y: 631))
-leaf.addCurve(to: CGPoint(x: 412, y: 742), control1: CGPoint(x: 523, y: 657), control2: CGPoint(x: 458, y: 718))
+leaf.move(to: CGPoint(x: 250, y: 779))
+leaf.addCurve(to: CGPoint(x: 791, y: 220), control1: CGPoint(x: 290, y: 493), control2: CGPoint(x: 455, y: 270))
+leaf.addCurve(to: CGPoint(x: 250, y: 779), control1: CGPoint(x: 775, y: 505), control2: CGPoint(x: 617, y: 723))
 leaf.closeSubpath()
-context.setFillColor(olive)
-context.addPath(leaf)
-context.fillPath()
+let leafGradient = CGGradient(colorsSpace: colorSpace, colors: [rgba(0xC6D89A), rgba(0xF1EBCB)] as CFArray, locations: [0, 1])!
+context.saveGState(); context.addPath(leaf); context.clip()
+context.drawLinearGradient(leafGradient, start: CGPoint(x: 250, y: 779), end: CGPoint(x: 791, y: 220), options: [])
+context.restoreGState()
 
-let midrib = CGMutablePath()
-midrib.move(to: CGPoint(x: 411, y: 742))
-midrib.addCurve(to: CGPoint(x: 692, y: 454), control1: CGPoint(x: 534, y: 586), control2: CGPoint(x: 630, y: 505))
-stroke(midrib, color: paper, width: 18, cap: .round)
-
+let vein = CGMutablePath()
+vein.move(to: CGPoint(x: 252, y: 778)); vein.addCurve(to: CGPoint(x: 763, y: 242), control1: CGPoint(x: 432, y: 565), control2: CGPoint(x: 589, y: 399))
+stroke(vein, color: rgba(0x71864D), width: 19, cap: .round)
+let branches = CGMutablePath()
+branches.move(to: CGPoint(x: 390, y: 616)); branches.addCurve(to: CGPoint(x: 420, y: 387), control1: CGPoint(x: 379, y: 526), control2: CGPoint(x: 388, y: 454))
+branches.move(to: CGPoint(x: 493, y: 511)); branches.addCurve(to: CGPoint(x: 533, y: 327), control1: CGPoint(x: 489, y: 436), control2: CGPoint(x: 505, y: 375))
+branches.move(to: CGPoint(x: 576, y: 433)); branches.addCurve(to: CGPoint(x: 713, y: 425), control1: CGPoint(x: 624, y: 450), control2: CGPoint(x: 670, y: 448))
+branches.move(to: CGPoint(x: 478, y: 522)); branches.addCurve(to: CGPoint(x: 319, y: 465), control1: CGPoint(x: 399, y: 520), control2: CGPoint(x: 354, y: 501))
+branches.move(to: CGPoint(x: 397, y: 616)); branches.addCurve(to: CGPoint(x: 244, y: 602), control1: CGPoint(x: 337, y: 624), control2: CGPoint(x: 287, y: 620))
+stroke(branches, color: rgba(0x91A86A), width: 13, cap: .round)
 let stem = CGMutablePath()
-stem.move(to: CGPoint(x: 410, y: 742)); stem.addCurve(to: CGPoint(x: 292, y: 800), control1: CGPoint(x: 359, y: 757), control2: CGPoint(x: 319, y: 782))
-stroke(stem, color: ink, width: 20, cap: .round)
-let stemTip = CGMutablePath()
-stemTip.move(to: CGPoint(x: 331, y: 799)); stemTip.addLine(to: CGPoint(x: 280, y: 830))
-stroke(stemTip, color: ink, width: 14, cap: .round)
-
-fillEllipse(CGRect(x: 756, y: 738, width: 44, height: 44), color: accent)
+stem.move(to: CGPoint(x: 250, y: 779)); stem.addCurve(to: CGPoint(x: 134, y: 887), control1: CGPoint(x: 214, y: 825), control2: CGPoint(x: 174, y: 864))
+stroke(stem, color: rgba(0xD9B56E), width: 20, cap: .round)
+fillEllipse(CGRect(x: 756, y: 746, width: 62, height: 62), color: rgba(0xD9A55F))
 
 guard let image = context.makeImage(),
       let destination = CGImageDestinationCreateWithURL(
