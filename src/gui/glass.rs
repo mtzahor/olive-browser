@@ -275,13 +275,8 @@ fn pane_shape_tinted(
     if !palette.reduce_transparency && matches!(surface, Surface::Band | Surface::Overlay) {
         let lens = Lens {
             blur: (if overlay { 16.0 } else { 12.0 }) + 6.0 * palette.glass_tint,
-            refraction: (if overlay {
-                2.0
-            } else if prominent {
-                2.0
-            } else {
-                1.4
-            }) * (1.0 - 0.35 * palette.glass_tint),
+            refraction: (if overlay || prominent { 2.0 } else { 1.4 })
+                * (1.0 - 0.35 * palette.glass_tint),
             vibrancy: 1.14 - 0.08 * palette.glass_tint,
             fade: None,
         };
