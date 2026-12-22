@@ -170,30 +170,30 @@ impl Theme {
                         rgba_lerp([255, 255, 252], 204, 246, t)
                     },
                     rim: if reduce_transparency {
-                        Color32::from_white_alpha(180)
+                        Color32::from_white_alpha(160)
                     } else {
-                        Color32::from_white_alpha(lerp_u8(248, 220, t))
+                        Color32::from_white_alpha(lerp_u8(186, 144, t))
                     },
                     rim_bottom: if reduce_transparency {
                         Color32::TRANSPARENT
                     } else {
-                        Color32::from_white_alpha(lerp_u8(116, 72, t))
+                        Color32::from_white_alpha(lerp_u8(42, 24, t))
                     },
                     edge_diffusion: if reduce_transparency {
-                        rgba_lerp([48, 62, 28], 52, 52, 0.0)
+                        rgba_lerp([48, 62, 28], 48, 48, 0.0)
                     } else {
-                        rgba_lerp([42, 56, 24], 34, 58, t)
+                        rgba_lerp([42, 56, 24], 24, 42, t)
                     },
                     hairline: if reduce_transparency {
                         rgba_lerp([48, 62, 28], 46, 46, 0.0)
                     } else {
-                        rgba_lerp([42, 56, 24], 24, 42, t)
+                        rgba_lerp([42, 56, 24], 22, 38, t)
                     },
-                    glass_shadow: Color32::from_rgba_unmultiplied(40, 52, 22, lerp_u8(34, 46, t)),
+                    glass_shadow: Color32::from_rgba_unmultiplied(40, 52, 22, lerp_u8(20, 28, t)),
                     sheen: if reduce_transparency {
                         Color32::TRANSPARENT
                     } else {
-                        Color32::from_white_alpha(lerp_u8(176, 108, t))
+                        Color32::from_white_alpha(lerp_u8(44, 24, t))
                     },
                     well: if reduce_transparency {
                         surface
@@ -275,30 +275,30 @@ impl Theme {
                         rgba_lerp([54, 65, 48], 136, 214, t)
                     },
                     rim: if reduce_transparency {
-                        Color32::from_white_alpha(36)
+                        Color32::from_white_alpha(32)
                     } else {
-                        Color32::from_white_alpha(lerp_u8(68, 48, t))
+                        Color32::from_white_alpha(lerp_u8(36, 24, t))
                     },
                     rim_bottom: if reduce_transparency {
                         Color32::TRANSPARENT
                     } else {
-                        Color32::from_white_alpha(lerp_u8(26, 14, t))
+                        Color32::from_white_alpha(lerp_u8(10, 6, t))
                     },
                     edge_diffusion: if reduce_transparency {
-                        Color32::from_black_alpha(150)
+                        Color32::from_black_alpha(110)
                     } else {
-                        Color32::from_rgba_unmultiplied(8, 12, 7, lerp_u8(126, 172, t))
+                        Color32::from_white_alpha(lerp_u8(18, 14, t))
                     },
                     hairline: if reduce_transparency {
                         border
                     } else {
-                        Color32::from_black_alpha(lerp_u8(102, 144, t))
+                        Color32::from_white_alpha(lerp_u8(22, 16, t))
                     },
-                    glass_shadow: Color32::from_black_alpha(lerp_u8(116, 142, t)),
+                    glass_shadow: Color32::from_black_alpha(lerp_u8(64, 84, t)),
                     sheen: if reduce_transparency {
                         Color32::TRANSPARENT
                     } else {
-                        Color32::from_white_alpha(lerp_u8(34, 16, t))
+                        Color32::from_white_alpha(lerp_u8(10, 5, t))
                     },
                     well: if reduce_transparency {
                         strip
@@ -356,24 +356,24 @@ impl Theme {
         // Windows and menus adapt to the glass appearance slider and Reduce Transparency.
         v.window_fill = p.window_fill;
         v.window_stroke = Stroke::new(1.0, p.window_stroke);
-        v.window_corner_radius = 22.into();
-        v.menu_corner_radius = 18.into();
+        v.window_corner_radius = 14.into();
+        v.menu_corner_radius = 12.into();
         // Shadows take the grove's green-brown rather than neutral gray.
         let shade = |alpha| match self {
             Self::Light => Color32::from_rgba_unmultiplied(40, 52, 22, alpha),
-            Self::Dark => Color32::from_black_alpha(alpha.saturating_mul(3)),
+            Self::Dark => Color32::from_black_alpha(alpha.saturating_mul(2)),
         };
         v.window_shadow = Shadow {
-            offset: [0, 16],
-            blur: 44,
+            offset: [0, 8],
+            blur: 24,
             spread: 0,
-            color: shade(42),
+            color: shade(32),
         };
         v.popup_shadow = Shadow {
-            offset: [0, 10],
-            blur: 28,
+            offset: [0, 6],
+            blur: 16,
             spread: 0,
-            color: shade(36),
+            color: shade(28),
         };
         v.extreme_bg_color = p.canvas;
         v.text_edit_bg_color = Some(p.well);
@@ -403,7 +403,7 @@ impl Theme {
             widget.weak_bg_fill = fill;
             widget.bg_stroke = Stroke::new(1.0, border);
             widget.fg_stroke = Stroke::new(1.0, p.ink);
-            widget.corner_radius = 12.into();
+            widget.corner_radius = 8.into();
             widget.expansion = 0.0;
         }
         // Sliders and checkboxes need a solid track against the window surface.

@@ -247,31 +247,6 @@ fn pane_shape_tinted(
 ) -> Shape {
     let prominent = kind == Pane::Prominent;
     let overlay = surface == Surface::Overlay;
-    let shadow = Shadow {
-        offset: [
-            0,
-            if overlay {
-                10
-            } else if prominent {
-                6
-            } else {
-                3
-            },
-        ],
-        blur: if overlay {
-            28
-        } else if prominent {
-            22
-        } else {
-            14
-        },
-        spread: 0,
-        color: if overlay || prominent {
-            palette.glass_shadow
-        } else {
-            palette.glass_shadow.gamma_multiply(0.6)
-        },
-    };
     let tint = custom_tint.unwrap_or(match (surface, prominent) {
         (Surface::Overlay, _) => palette.overlay_glass,
         (Surface::Backdrop, false) => palette.glass,
@@ -279,18 +254,30 @@ fn pane_shape_tinted(
         (Surface::Band, false) => palette.page_glass,
         (Surface::Band, true) => palette.page_glass_strong,
     });
-    let mut shapes = vec![shadow.as_shape(rect, radius).into()];
+    let mut shapes = Vec::new();
+    if overlay {
+        let shadow = Shadow {
+            offset: [0, 6],
+            blur: 16,
+            spread: 0,
+            color: palette.glass_shadow,
+        };
+        shapes.push(shadow.as_shape(rect, radius).into());
+    } else if prominent {
+        let shadow = Shadow {
+            offset: [0, 1],
+            blur: 4,
+            spread: 0,
+            color: palette.glass_shadow.gamma_multiply(0.55),
+        };
+        shapes.push(shadow.as_shape(rect, radius).into());
+    }
     if !palette.reduce_transparency && matches!(surface, Surface::Band | Surface::Overlay) {
         let lens = Lens {
             blur: (if overlay { 16.0 } else { 12.0 }) + 6.0 * palette.glass_tint,
-            refraction: (if overlay {
-                4.0
-            } else if prominent {
-                6.0
-            } else {
-                4.5
-            }) * (1.0 - 0.35 * palette.glass_tint),
-            vibrancy: 1.24 - 0.14 * palette.glass_tint,
+            refraction: (if overlay || prominent { 2.0 } else { 1.4 })
+                * (1.0 - 0.35 * palette.glass_tint),
+            vibrancy: 1.14 - 0.08 * palette.glass_tint,
             fade: None,
         };
         if overlay {
@@ -305,6 +292,15 @@ fn pane_shape_tinted(
                 .with_texture(sheen(ctx), Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)))
                 .into(),
         );
+        shapes.push(
+            RectShape::stroke(
+                rect,
+                radius,
+                Stroke::new(1.0, palette.edge_diffusion),
+                StrokeKind::Inside,
+            )
+            .into(),
+        );
         shapes.push(directional_rim(rect, radius, palette, prominent));
     } else {
         shapes.push(
@@ -317,27 +313,18 @@ fn pane_shape_tinted(
             .into(),
         );
     }
-    shapes.push(
-        RectShape::stroke(
-            rect,
-            radius,
-            Stroke::new(1.0, palette.edge_diffusion),
-            StrokeKind::Outside,
-        )
-        .into(),
-    );
     Shape::Vec(shapes)
 }
 
-/// A 1.5pt inside bevel highlight lit from above, softening along the sides
-/// and catching a gentle bounce along the foot of the pane.
+/// A crisp 1pt inside rim highlight lit gently from above, fading cleanly into
+/// the pane edge for a flat glass profile.
 fn directional_rim(rect: Rect, radius: CornerRadius, palette: &Palette, prominent: bool) -> Shape {
     let half_w = rect.width() * 0.5;
     let half_h = rect.height() * 0.5;
-    if half_w <= 1.5 || half_h <= 1.5 {
+    if half_w <= 1.0 || half_h <= 1.0 {
         return Shape::Noop;
     }
-    let thickness = 1.5_f32.min(half_w).min(half_h);
+    let thickness = 1.0_f32.min(half_w).min(half_h);
     let max_r = half_w.min(half_h);
     let clamp_r = |r: u8| f32::from(r).min(max_r);
     let pi = std::f32::consts::PI;
@@ -393,23 +380,23 @@ fn directional_rim(rect: Rect, radius: CornerRadius, palette: &Palette, prominen
 
     let side_rim = palette
         .rim
-        .gamma_multiply(if prominent { 0.24 } else { 0.16 });
+        .gamma_multiply(if prominent { 0.14 } else { 0.08 });
     let top_rim = if prominent {
-        palette.rim
+        palette.rim.gamma_multiply(0.90)
     } else {
-        palette.rim.gamma_multiply(0.88)
+        palette.rim.gamma_multiply(0.70)
     };
     let mut mesh = Mesh::default();
     for (outer, normal) in &samples {
         let top_light = (-0.22 * normal.x - 0.975 * normal.y)
             .clamp(0.0, 1.0)
-            .powf(1.2);
+            .powf(1.3);
         let bottom_bounce = (0.18 * normal.x + 0.98 * normal.y)
             .clamp(0.0, 1.0)
-            .powf(1.5);
+            .powf(1.6);
         let lit = mix(side_rim, top_rim, top_light);
         let edge_color = mix(lit, palette.rim_bottom, bottom_bounce * (1.0 - top_light));
-        let inner_color = edge_color.gamma_multiply(0.18);
+        let inner_color = edge_color.gamma_multiply(0.05);
         mesh.colored_vertex(*outer, edge_color);
         mesh.colored_vertex(*outer - *normal * thickness, inner_color);
     }
@@ -540,7 +527,7 @@ fn sheen(ctx: &egui::Context) -> TextureId {
     let pixels = (0..HEIGHT)
         .map(|row| {
             let depth = row as f32 / (HEIGHT - 1) as f32;
-            let light = (1.0 - depth / 0.55).clamp(0.0, 1.0).powf(1.7);
+            let light = (1.0 - depth / 0.28).clamp(0.0, 1.0).powf(2.0);
             Color32::from_white_alpha((light * 255.0).round() as u8)
         })
         .collect();

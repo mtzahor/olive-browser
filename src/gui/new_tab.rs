@@ -86,8 +86,8 @@ pub fn show(
                     ui.add_space(if quiet { 20.0 } else { 14.0 });
                     let button = IconButton::new(Icon::Folder, "Open HTML…")
                         .primary()
-                        .corner_radius(20)
-                        .min_size(vec2(152.0, 40.0));
+                        .corner_radius(10)
+                        .min_size(vec2(152.0, 38.0));
                     choice.open_file = ui.add(button).clicked();
                     ui.add_space(8.0);
                     ui.label(
@@ -183,7 +183,7 @@ fn bookmark_tiles(
                 ui.painter().add(glass::pane(
                     ui.ctx(),
                     rect,
-                    16,
+                    12,
                     &palette,
                     if hovered {
                         Pane::Prominent
@@ -230,7 +230,7 @@ fn recent_row(
     let response = response.on_hover_text(&entry.url);
     if response.hovered() || response.has_focus() {
         ui.painter()
-            .add(glass::pane(ui.ctx(), rect, 14, &palette, Pane::Regular));
+            .add(glass::pane(ui.ctx(), rect, 10, &palette, Pane::Regular));
     }
     let remote = entry.url.starts_with("http:") || entry.url.starts_with("https:");
     let icon_rect =
